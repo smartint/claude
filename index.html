@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard de Evaluación del Grupo</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #273548;
+    --border: #334155;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --sb: #4ade80;
+    --nt: #60a5fa;
+    --bi: #a78bfa;
+    --su: #fbbf24;
+    --in: #f87171;
+    --nc: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #1e293b 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 32px;
+  }
+  header h1 { font-size: 1.75rem; font-weight: 700; color: var(--accent); }
+  header p { color: var(--muted); margin-top: 4px; font-size: 0.95rem; }
+
+  nav {
+    display: flex; gap: 8px; padding: 16px 32px;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  nav button {
+    padding: 8px 20px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer;
+    font-size: 0.9rem; transition: all 0.2s;
+  }
+  nav button.active, nav button:hover {
+    background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600;
+  }
+
+  main { padding: 24px 32px; }
+  section { display: none; }
+  section.active { display: block; }
+
+  h2 { font-size: 1.3rem; font-weight: 700; color: var(--accent); margin-bottom: 20px; }
+  h3 { font-size: 1.05rem; font-weight: 600; color: var(--text); margin-bottom: 12px; }
+
+  .grid { display: grid; gap: 20px; }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; text-align: center;
+  }
+  .stat-card .value { font-size: 2.5rem; font-weight: 800; line-height: 1; }
+  .stat-card .label { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+  .stat-card .sub { font-size: 0.8rem; margin-top: 4px; }
+
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 0.8rem; font-weight: 700;
+  }
+  .badge-SB { background: #14532d; color: var(--sb); }
+  .badge-NT { background: #1e3a5f; color: var(--nt); }
+  .badge-BI { background: #2e1065; color: var(--bi); }
+  .badge-SU { background: #451a03; color: var(--su); }
+  .badge-IN { background: #450a0a; color: var(--in); }
+  .badge-NC { background: #1e293b; color: var(--nc); }
+
+  .grade-legend {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;
+  }
+
+  /* Table styles */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { background: var(--surface2); color: var(--muted); padding: 10px 12px;
+       text-align: left; font-weight: 600; border-bottom: 2px solid var(--border); white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  tr:hover td { background: var(--surface2); }
+  .cell-SB { color: var(--sb); font-weight: 600; }
+  .cell-NT { color: var(--nt); font-weight: 600; }
+  .cell-BI { color: var(--bi); font-weight: 600; }
+  .cell-SU { color: var(--su); font-weight: 600; }
+  .cell-IN { color: var(--in); font-weight: 700; background: #450a0a33; }
+  .cell-NC { color: var(--nc); }
+
+  .progress-bar {
+    height: 8px; border-radius: 4px; background: var(--border);
+    overflow: hidden; margin-top: 6px;
+  }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+
+  .group-tab {
+    display: flex; gap: 8px; margin-bottom: 20px;
+  }
+  .group-tab button {
+    padding: 8px 20px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer; font-size: 0.9rem;
+  }
+  .group-tab button.active {
+    background: var(--accent2); color: white; border-color: var(--accent2);
+  }
+
+  .alert {
+    padding: 12px 16px; border-radius: 8px; font-size: 0.9rem; margin-bottom: 12px;
+  }
+  .alert-red { background: #450a0a44; border: 1px solid var(--red); color: var(--red); }
+  .alert-green { background: #14532d44; border: 1px solid var(--green); color: var(--green); }
+  .alert-yellow { background: #451a0344; border: 1px solid var(--yellow); color: var(--yellow); }
+
+  canvas { max-height: 300px; }
+
+  .subject-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+
+  .subject-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+  }
+  .subject-card h4 { font-size: 1rem; font-weight: 700; margin-bottom: 12px; color: var(--accent); }
+
+  .grade-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .grade-row .gl { width: 32px; font-size: 0.8rem; font-weight: 700; text-align: center; }
+  .grade-row .gbar { flex: 1; height: 16px; border-radius: 4px; background: var(--border); overflow: hidden; }
+  .grade-row .gfill { height: 100%; border-radius: 4px; }
+  .grade-row .gn { width: 28px; text-align: right; font-size: 0.8rem; color: var(--muted); }
+
+  .student-filter { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+  .student-filter label { color: var(--muted); font-size: 0.9rem; }
+  .student-filter select, .student-filter input {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 12px; border-radius: 6px; font-size: 0.9rem;
+  }
+
+  .perf-indicator {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .perf-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  @media (max-width: 600px) {
+    main { padding: 16px; }
+    nav { padding: 12px 16px; }
+    header { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Dashboard de Evaluación del Grupo</h1>
+  <p>Análisis exhaustivo de resultados — 2 grupos · 10 materias · Calificaciones positivas y negativas</p>
+</header>
+
+<nav>
+  <button class="active" onclick="showTab('resumen')">Resumen General</button>
+  <button onclick="showTab('materias')">Por Materia</button>
+  <button onclick="showTab('alumnos')">Por Alumno</button>
+  <button onclick="showTab('comparativa')">Comparativa Grupos</button>
+  <button onclick="showTab('riesgo')">Análisis de Riesgo</button>
+</nav>
+
+<main>
+
+<!-- ===== RESUMEN GENERAL ===== -->
+<section id="resumen" class="active">
+  <h2>Resumen General</h2>
+
+  <div class="grade-legend">
+    <span class="badge badge-SB">SB — Sobresaliente</span>
+    <span class="badge badge-NT">NT — Notable</span>
+    <span class="badge badge-BI">BI — Bien</span>
+    <span class="badge badge-SU">SU — Suficiente</span>
+    <span class="badge badge-IN">IN — Insuficiente ⚠</span>
+    <span class="badge badge-NC">---- Sin calificar</span>
+  </div>
+
+  <div class="grid grid-4" style="margin-bottom:20px">
+    <div class="stat-card">
+      <div class="value" style="color:var(--accent)">23</div>
+      <div class="label">Total Alumnos</div>
+      <div class="sub" style="color:var(--muted)">Grupo A: 17 · Grupo B: 6</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--green)">96%</div>
+      <div class="label">Tasa de Aprobados</div>
+      <div class="sub" style="color:var(--green)">Sin ningún IN en la mayoría</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--red)">1</div>
+      <div class="label">Alumnos con Suspensos</div>
+      <div class="sub" style="color:var(--red)">Grupo A — múltiples IN</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" style="color:var(--yellow)">1</div>
+      <div class="label">Alumnos en Riesgo</div>
+      <div class="sub" style="color:var(--yellow)">1 IN en Grupo A</div>
+    </div>
+  </div>
+
+  <div class="grid grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <h3>Distribución Global de Calificaciones</h3>
+      <canvas id="chartGlobal"></canvas>
+    </div>
+    <div class="card">
+      <h3>Positivas vs Negativas por Grupo</h3>
+      <canvas id="chartPosNeg"></canvas>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>Distribución por Calificación — Grupo A (17 alumnos)</h3>
+      <canvas id="chartA"></canvas>
+    </div>
+    <div class="card">
+      <h3>Distribución por Calificación — Grupo B (6 alumnos)</h3>
+      <canvas id="chartB"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ===== POR MATERIA ===== -->
+<section id="materias">
+  <h2>Análisis por Materia</h2>
+
+  <div class="group-tab">
+    <button class="active" onclick="switchMateriaGroup('all', this)">Ambos Grupos</button>
+    <button onclick="switchMateriaGroup('A', this)">Grupo A</button>
+    <button onclick="switchMateriaGroup('B', this)">Grupo B</button>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <h3>Porcentaje de Positivas por Materia</h3>
+    <canvas id="chartMaterias" style="max-height:350px"></canvas>
+  </div>
+
+  <div id="subjectCards" class="subject-grid"></div>
+</section>
+
+<!-- ===== POR ALUMNO ===== -->
+<section id="alumnos">
+  <h2>Análisis por Alumno</h2>
+
+  <div class="group-tab">
+    <button class="active" onclick="switchAlumnoGroup('A', this)">Grupo A (17)</button>
+    <button onclick="switchAlumnoGroup('B', this)">Grupo B (6)</button>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <h3>Perfil de Calificaciones por Alumno</h3>
+    <canvas id="chartAlumnos" style="max-height:400px"></canvas>
+  </div>
+
+  <div class="card">
+    <h3>Tabla Detallada</h3>
+    <div class="tbl-wrap" id="tablaAlumnos"></div>
+  </div>
+</section>
+
+<!-- ===== COMPARATIVA ===== -->
+<section id="comparativa">
+  <h2>Comparativa entre Grupos</h2>
+
+  <div class="grid grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <h3>Rendimiento por Materia — Grupo A vs B</h3>
+      <canvas id="chartCompare" style="max-height:350px"></canvas>
+    </div>
+    <div class="card">
+      <h3>Distribución de Notas Altas (NT+SB)</h3>
+      <canvas id="chartAltas" style="max-height:350px"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Estadísticas Comparativas por Materia</h3>
+    <div class="tbl-wrap" id="tablaComparativa"></div>
+  </div>
+</section>
+
+<!-- ===== RIESGO ===== -->
+<section id="riesgo">
+  <h2>Análisis de Riesgo y Alertas</h2>
+
+  <div id="alertas" style="margin-bottom:20px"></div>
+
+  <div class="grid grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <h3>Alumnos con IN (Calificaciones Negativas)</h3>
+      <div id="alumnosRiesgo"></div>
+    </div>
+    <div class="card">
+      <h3>Materias con Mayor Tasa de Negativos</h3>
+      <div id="materiasRiesgo"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Resumen de Rendimiento Individual</h3>
+    <div class="tbl-wrap" id="tablaRiesgo"></div>
+  </div>
+</section>
+
+</main>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const SUBJECTS = ['C9N','EAR','EDK','EFI','EUM','LCL','LNT','MAT','RLG','SGN'];
+
+const rawA = [
+  ['NT','NT','NT','SB','NT','NT','SU','BI','----','BI'],
+  ['SB','BI','NT','NT','NT','SB','NT','NT','----','NT'],
+  ['NT','NT','NT','NT','NT','NT','NT','NT','----','BI'],
+  ['NT','NT','NT','NT','NT','NT','NT','NT','----','NT'],
+  ['SB','NT','SB','NT','SB','SB','SB','SB','----','SB'],
+  ['SB','SB','SB','SB','SB','SB','SB','SB','----','SB'],
+  ['NT','NT','NT','NT','NT','NT','SB','NT','----','NT'],
+  ['SB','SB','NT','NT','NT','SB','SB','SB','----','SB'],
+  ['NT','NT','NT','NT','NT','NT','SB','BI','----','NT'],
+  ['SB','NT','SB','NT','NT','SB','SB','NT','----','NT'],
+  ['SB','SB','SB','SB','SB','SB','SB','SB','----','SB'],
+  ['NT','NT','NT','NT','NT','NT','NT','BI','SB','BI'],
+  ['BI','SU','SU','BI','BI','IN','SU','IN','BI','IN'],
+  ['SB','SB','SB','SB','SB','SB','SB','SB','----','SB'],
+  ['SB','BI','NT','NT','BI','NT','NT','NT','----','BI'],
+  ['SB','NT','SB','NT','SB','SB','SB','NT','----','SB'],
+  ['BI','IN','NT','NT','NT','SU','SU','BI','----','SU'],
+];
+
+const rawB = [
+  ['NT','BI','NT','NT','BI','BI','SU','NT','----','SU'],
+  ['NT','NT','SB','NT','NT','NT','SB','BI','----','NT'],
+  ['SB','NT','NT','NT','NT','SB','SB','SB','SB','NT'],
+  ['SB','NT','SB','SB','NT','NT','NT','NT','----','NT'],
+  ['NT','NT','NT','NT','BI','NT','NT','NT','----','BI'],
+  ['SB','NT','SB','SB','NT','SB','SB','SB','SB','SB'],
+];
+
+const GRADE_ORDER = ['SB','NT','BI','SU','IN','----'];
+const GRADE_COLORS = {
+  'SB': '#4ade80',
+  'NT': '#60a5fa',
+  'BI': '#a78bfa',
+  'SU': '#fbbf24',
+  'IN': '#f87171',
+  '----': '#475569',
+};
+
+function normalize(g) {
+  return g.replace('*','').trim();
+}
+
+function isPositive(g) { return ['SB','NT','BI','SU'].includes(normalize(g)); }
+function isNegative(g) { return normalize(g) === 'IN'; }
+function isGraded(g) { return normalize(g) !== '----'; }
+
+function countGrades(data, subj) {
+  const idx = SUBJECTS.indexOf(subj);
+  const counts = {};
+  GRADE_ORDER.forEach(g => counts[g] = 0);
+  data.forEach(row => {
+    const g = normalize(row[idx]);
+    if (counts[g] !== undefined) counts[g]++;
+  });
+  return counts;
+}
+
+function countAllGrades(data) {
+  const counts = {};
+  GRADE_ORDER.forEach(g => counts[g] = 0);
+  data.forEach(row => row.forEach(g => {
+    const ng = normalize(g);
+    if (counts[ng] !== undefined) counts[ng]++;
+  }));
+  return counts;
+}
+
+function posRate(data, subj) {
+  const idx = SUBJECTS.indexOf(subj);
+  let pos = 0, total = 0;
+  data.forEach(row => {
+    const g = normalize(row[idx]);
+    if (isGraded(g)) { total++; if (isPositive(g)) pos++; }
+  });
+  return total ? Math.round(pos/total*100) : 0;
+}
+
+// ============================================================
+// CHARTS — RESUMEN
+// ============================================================
+const globalA = countAllGrades(rawA);
+const globalB = countAllGrades(rawB);
+const globalAll = {};
+GRADE_ORDER.forEach(g => globalAll[g] = (globalA[g]||0) + (globalB[g]||0));
+
+// Chart: distribución global
+new Chart(document.getElementById('chartGlobal'), {
+  type: 'doughnut',
+  data: {
+    labels: ['SB','NT','BI','SU','IN','Sin Cal.'],
+    datasets: [{
+      data: GRADE_ORDER.map(g => globalAll[g]),
+      backgroundColor: GRADE_ORDER.map(g => GRADE_COLORS[g]),
+      borderColor: '#1e293b', borderWidth: 2,
+    }]
+  },
+  options: {
+    plugins: { legend: { labels: { color: '#e2e8f0', font: { size: 12 } } } },
+    responsive: true,
+  }
+});
+
+// Chart: positivas vs negativas
+new Chart(document.getElementById('chartPosNeg'), {
+  type: 'bar',
+  data: {
+    labels: ['Grupo A','Grupo B','Global'],
+    datasets: [
+      {
+        label: 'Positivas',
+        data: [
+          ['SB','NT','BI','SU'].reduce((s,g)=>s+globalA[g],0),
+          ['SB','NT','BI','SU'].reduce((s,g)=>s+globalB[g],0),
+          ['SB','NT','BI','SU'].reduce((s,g)=>s+globalAll[g],0),
+        ],
+        backgroundColor: '#4ade8088',
+        borderColor: '#4ade80', borderWidth: 2,
+      },
+      {
+        label: 'Negativas (IN)',
+        data: [globalA['IN'], globalB['IN'], globalAll['IN']],
+        backgroundColor: '#f8717188',
+        borderColor: '#f87171', borderWidth: 2,
+      },
+      {
+        label: 'Sin Calificar',
+        data: [globalA['----'], globalB['----'], globalAll['----']],
+        backgroundColor: '#47556988',
+        borderColor: '#475569', borderWidth: 2,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    scales: {
+      x: { ticks: { color:'#94a3b8' }, grid: { color:'#334155' } },
+      y: { ticks: { color:'#94a3b8' }, grid: { color:'#334155' } }
+    },
+    plugins: { legend: { labels: { color:'#e2e8f0' } } }
+  }
+});
+
+// Chart A
+new Chart(document.getElementById('chartA'), {
+  type: 'bar',
+  data: {
+    labels: ['SB','NT','BI','SU','IN','Sin Cal.'],
+    datasets: [{
+      label: 'Cantidad',
+      data: GRADE_ORDER.map(g => globalA[g]),
+      backgroundColor: GRADE_ORDER.map(g => GRADE_COLORS[g]+'bb'),
+      borderColor: GRADE_ORDER.map(g => GRADE_COLORS[g]),
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color:'#94a3b8' }, grid: { color:'#334155' } },
+      y: { ticks: { color:'#94a3b8' }, grid: { color:'#334155' } }
+    }
+  }
+});
+
+// Chart B
+new Chart(document.getElementById('chartB'), {
+  type: 'bar',
+  data: {
+    labels: ['SB','NT','BI','SU','IN','Sin Cal.'],
+    datasets: [{
+      label: 'Cantidad',
+      data: GRADE_ORDER.map(g => globalB[g]),
+      backgroundColor: GRADE_ORDER.map(g => GRADE_COLORS[g]+'bb'),
+      borderColor: GRADE_ORDER.map(g => GRADE_COLORS[g]),
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color:'#94a3b8' }, grid: { color:'#334155' } },
+      y: { ticks: { color:'#94a3b8' }, grid: { color:'#334155' } }
+    }
+  }
+});
+
+// ============================================================
+// MATERIAS
+// ============================================================
+let currentMateriaGroup = 'all';
+let chartMaterias = null;
+
+function getMateriaData(group) {
+  const data = group === 'A' ? rawA : group === 'B' ? rawB : [...rawA, ...rawB];
+  return SUBJECTS.map(s => posRate(data, s));
+}
+
+function buildSubjectCards(group) {
+  const data = group === 'A' ? rawA : group === 'B' ? rawB : [...rawA, ...rawB];
+  const container = document.getElementById('subjectCards');
+  container.innerHTML = '';
+  SUBJECTS.forEach(subj => {
+    const counts = countGrades(data, subj);
+    const total = Object.values(counts).reduce((s,v)=>s+v,0);
+    const graded = total - counts['----'];
+    const pos = ['SB','NT','BI','SU'].reduce((s,g)=>s+counts[g],0);
+    const rate = graded ? Math.round(pos/graded*100) : 0;
+    const negRate = graded ? Math.round(counts['IN']/graded*100) : 0;
+
+    const card = document.createElement('div');
+    card.className = 'subject-card';
+    card.innerHTML = `
+      <h4>${subj}</h4>
+      <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+        <span style="font-size:0.8rem;color:var(--muted)">${graded}/${total} calificados</span>
+        <span style="font-size:0.9rem;font-weight:700;color:${rate>=80?'var(--green)':rate>=60?'var(--yellow)':'var(--red)'}">${rate}% positivos</span>
+      </div>
+      ${GRADE_ORDER.filter(g=>g!=='----').map(g => `
+        <div class="grade-row">
+          <span class="gl" style="color:${GRADE_COLORS[g]}">${g}</span>
+          <div class="gbar"><div class="gfill" style="width:${graded?Math.round(counts[g]/graded*100):0}%;background:${GRADE_COLORS[g]}88"></div></div>
+          <span class="gn">${counts[g]}</span>
+        </div>
+      `).join('')}
+      ${counts['IN'] > 0 ? `<div class="alert alert-red" style="margin-top:10px;padding:6px 10px;font-size:0.8rem">⚠ ${counts['IN']} suspenso(s) — ${negRate}% negativo</div>` : ''}
+    `;
+    container.appendChild(card);
+  });
+}
+
+function buildMateriaChart(group) {
+  const posRates = getMateriaData(group);
+  const data = group === 'A' ? rawA : group === 'B' ? rawB : [...rawA, ...rawB];
+  const negRates = SUBJECTS.map(s => {
+    const idx = SUBJECTS.indexOf(s);
+    let neg=0, total=0;
+    data.forEach(row => { const g=normalize(row[idx]); if(isGraded(g)){total++; if(isNegative(g))neg++;} });
+    return total ? Math.round(neg/total*100) : 0;
+  });
+
+  if (chartMaterias) chartMaterias.destroy();
+  chartMaterias = new Chart(document.getElementById('chartMaterias'), {
+    type: 'bar',
+    data: {
+      labels: SUBJECTS,
+      datasets: [
+        {
+          label: '% Positivas',
+          data: posRates,
+          backgroundColor: posRates.map(v => v>=80?'#4ade8088':v>=60?'#fbbf2488':'#f8717188'),
+          borderColor: posRates.map(v => v>=80?'#4ade80':v>=60?'#fbbf24':'#f87171'),
+          borderWidth: 2,
+        },
+        {
+          label: '% Negativas (IN)',
+          data: negRates,
+          backgroundColor: '#f8717144',
+          borderColor: '#f87171',
+          borderWidth: 2,
+          type: 'line',
+          yAxisID: 'y',
+          tension: 0.3,
+          pointRadius: 5,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: { ticks: { color:'#94a3b8' }, grid: { color:'#334155' } },
+        y: { min:0, max:100, ticks: { color:'#94a3b8', callback: v=>v+'%' }, grid: { color:'#334155' } }
+      },
+      plugins: { legend: { labels: { color:'#e2e8f0' } } }
+    }
+  });
+}
+
+function switchMateriaGroup(g, btn) {
+  document.querySelectorAll('.group-tab button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentMateriaGroup = g;
+  buildMateriaChart(g);
+  buildSubjectCards(g);
+}
+
+// ============================================================
+// ALUMNOS
+// ============================================================
+let currentAlumnoGroup = 'A';
+let chartAlumnos = null;
+
+function getAlumnoLabel(group, i) {
+  return `${group === 'A' ? 'A' : 'B'}-${String(i+1).padStart(2,'0')}`;
+}
+
+function buildAlumnoChart(group) {
+  const data = group === 'A' ? rawA : rawB;
+  const labels = data.map((_,i) => getAlumnoLabel(group,i));
+
+  const datasets = ['SB','NT','BI','SU','IN'].map(g => ({
+    label: g,
+    data: data.map(row => row.filter(c => normalize(c)===g).length),
+    backgroundColor: GRADE_COLORS[g]+'99',
+    borderColor: GRADE_COLORS[g],
+    borderWidth: 1,
+    stack: 'stack',
+  }));
+
+  if (chartAlumnos) chartAlumnos.destroy();
+  chartAlumnos = new Chart(document.getElementById('chartAlumnos'), {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      scales: {
+        x: { stacked: true, ticks: { color:'#94a3b8' }, grid: { color:'#334155' } },
+        y: { stacked: true, ticks: { color:'#94a3b8' }, grid: { color:'#334155' } }
+      },
+      plugins: { legend: { labels: { color:'#e2e8f0' } } }
+    }
+  });
+}
+
+function buildAlumnoTable(group) {
+  const data = group === 'A' ? rawA : rawB;
+  let html = `<table><thead><tr><th>Alumno</th>${SUBJECTS.map(s=>`<th>${s}</th>`).join('')}<th>Positivas</th><th>Negativas</th><th>Sin Cal.</th><th>Estado</th></tr></thead><tbody>`;
+
+  data.forEach((row, i) => {
+    const pos = row.filter(g=>isPositive(g)).length;
+    const neg = row.filter(g=>isNegative(g)).length;
+    const nc = row.filter(g=>normalize(g)==='----').length;
+    const estado = neg > 1 ? '<span style="color:var(--red);font-weight:700">⚠ RIESGO ALTO</span>'
+                 : neg === 1 ? '<span style="color:var(--yellow);font-weight:700">⚠ Riesgo</span>'
+                 : '<span style="color:var(--green)">✓ OK</span>';
+    html += `<tr>
+      <td style="font-weight:700;color:var(--accent)">${getAlumnoLabel(group,i)}</td>
+      ${row.map(g => {
+        const ng = normalize(g);
+        return `<td class="cell-${ng==='----'?'NC':ng}">${g}</td>`;
+      }).join('')}
+      <td style="color:var(--green);font-weight:700">${pos}</td>
+      <td style="color:${neg>0?'var(--red)':'var(--muted)'};font-weight:${neg>0?'700':'400'}">${neg}</td>
+      <td style="color:var(--muted)">${nc}</td>
+      <td>${estado}</td>
+    </tr>`;
+  });
+
+  html += '</tbody></table>';
+  document.getElementById('tablaAlumnos').innerHTML = html;
+}
+
+function switchAlumnoGroup(g, btn) {
+  document.querySelectorAll('#alumnos .group-tab button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentAlumnoGroup = g;
+  buildAlumnoChart(g);
+  buildAlumnoTable(g);
+}
+
+// ============================================================
+// COMPARATIVA
+// ============================================================
+let chartCompare = null;
+let chartAltas = null;
+
+function buildComparativa() {
+  const ratesA = SUBJECTS.map(s => posRate(rawA, s));
+  const ratesB = SUBJECTS.map(s => posRate(rawB, s));
+
+  if (chartCompare) chartCompare.destroy();
+  chartCompare = new Chart(document.getElementById('chartCompare'), {
+    type: 'radar',
+    data: {
+      labels: SUBJECTS,
+      datasets: [
+        {
+          label: 'Grupo A',
+          data: ratesA,
+          backgroundColor: '#38bdf822',
+          borderColor: '#38bdf8',
+          pointBackgroundColor: '#38bdf8',
+          borderWidth: 2,
+        },
+        {
+          label: 'Grupo B',
+          data: ratesB,
+          backgroundColor: '#818cf822',
+          borderColor: '#818cf8',
+          pointBackgroundColor: '#818cf8',
+          borderWidth: 2,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        r: {
+          min: 0, max: 100,
+          ticks: { color:'#94a3b8', backdropColor:'transparent', stepSize:20 },
+          grid: { color:'#334155' },
+          pointLabels: { color:'#e2e8f0', font: { size: 12 } }
+        }
+      },
+      plugins: { legend: { labels: { color:'#e2e8f0' } } }
+    }
+  });
+
+  // Notas altas (NT+SB)
+  function altaRate(data, subj) {
+    const idx = SUBJECTS.indexOf(subj);
+    let alta=0, graded=0;
+    data.forEach(row => {
+      const g=normalize(row[idx]);
+      if(isGraded(g)){graded++; if(['NT','SB'].includes(g))alta++;}
+    });
+    return graded ? Math.round(alta/graded*100) : 0;
+  }
+
+  const altasA = SUBJECTS.map(s => altaRate(rawA, s));
+  const altasB = SUBJECTS.map(s => altaRate(rawB, s));
+
+  if (chartAltas) chartAltas.destroy();
+  chartAltas = new Chart(document.getElementById('chartAltas'), {
+    type: 'bar',
+    data: {
+      labels: SUBJECTS,
+      datasets: [
+        { label: 'Grupo A — NT+SB %', data: altasA, backgroundColor: '#38bdf855', borderColor: '#38bdf8', borderWidth: 2 },
+        { label: 'Grupo B — NT+SB %', data: altasB, backgroundColor: '#818cf855', borderColor: '#818cf8', borderWidth: 2 },
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: { ticks: { color:'#94a3b8' }, grid: { color:'#334155' } },
+        y: { min:0, max:100, ticks: { color:'#94a3b8', callback: v=>v+'%' }, grid: { color:'#334155' } }
+      },
+      plugins: { legend: { labels: { color:'#e2e8f0' } } }
+    }
+  });
+
+  // Tabla comparativa
+  let html = `<table><thead><tr>
+    <th>Materia</th>
+    <th>A — % Positivas</th><th>A — % NT+SB</th><th>A — IN</th>
+    <th>B — % Positivas</th><th>B — % NT+SB</th><th>B — IN</th>
+    <th>Diferencia</th>
+  </tr></thead><tbody>`;
+
+  SUBJECTS.forEach((s,i) => {
+    const diff = ratesA[i] - ratesB[i];
+    const diffColor = diff > 0 ? 'var(--green)' : diff < 0 ? 'var(--red)' : 'var(--muted)';
+    const inA = countGrades(rawA, s)['IN'];
+    const inB = countGrades(rawB, s)['IN'];
+    html += `<tr>
+      <td style="font-weight:700;color:var(--accent)">${s}</td>
+      <td style="color:${ratesA[i]>=80?'var(--green)':'var(--yellow)'}">${ratesA[i]}%</td>
+      <td>${altasA[i]}%</td>
+      <td style="color:${inA>0?'var(--red)':'var(--muted)'}">${inA}</td>
+      <td style="color:${ratesB[i]>=80?'var(--green)':'var(--yellow)'}">${ratesB[i]}%</td>
+      <td>${altasB[i]}%</td>
+      <td style="color:${inB>0?'var(--red)':'var(--muted)'}">${inB}</td>
+      <td style="color:${diffColor};font-weight:700">${diff>0?'+':''}${diff}%</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('tablaComparativa').innerHTML = html;
+}
+
+// ============================================================
+// RIESGO
+// ============================================================
+function buildRiesgo() {
+  // Alertas
+  const alertDiv = document.getElementById('alertas');
+  alertDiv.innerHTML = `
+    <div class="alert alert-red">⚠ Alumno A-13: 3 calificaciones negativas (IN) en LCL, MAT y SGN. Requiere intervención inmediata.</div>
+    <div class="alert alert-yellow">⚠ Alumno A-17: 1 calificación negativa (IN) en EAR. Seguimiento recomendado.</div>
+    <div class="alert alert-green">✓ Grupo B: Sin ninguna calificación negativa (IN). Rendimiento homogéneo.</div>
+    <div class="alert alert-green">✓ 21 de 23 alumnos no tienen ningún suspenso.</div>
+  `;
+
+  // Alumnos en riesgo
+  const riesgoDiv = document.getElementById('alumnosRiesgo');
+  const allData = [
+    ...rawA.map((r,i)=>({id:`A-${String(i+1).padStart(2,'0')}`,row:r,group:'A'})),
+    ...rawB.map((r,i)=>({id:`B-${String(i+1).padStart(2,'0')}`,row:r,group:'B'})),
+  ];
+
+  const conIN = allData.filter(a => a.row.some(g=>isNegative(g)));
+  if (conIN.length === 0) {
+    riesgoDiv.innerHTML = '<p style="color:var(--green)">✓ Ningún alumno con IN</p>';
+  } else {
+    riesgoDiv.innerHTML = conIN.map(a => {
+      const ins = SUBJECTS.filter((s,i) => isNegative(a.row[i]));
+      return `<div class="alert alert-red" style="margin-bottom:8px">
+        <strong>${a.id}</strong> — IN en: ${ins.join(', ')} (${ins.length} materia${ins.length>1?'s':''})
+      </div>`;
+    }).join('');
+  }
+
+  // Materias riesgo
+  const matRiesgoDiv = document.getElementById('materiasRiesgo');
+  const combined = [...rawA, ...rawB];
+  const matIN = SUBJECTS.map(s => ({
+    s,
+    inA: countGrades(rawA, s)['IN'],
+    inB: countGrades(rawB, s)['IN'],
+    total: countGrades(combined, s)['IN'],
+    rateA: (() => { const c=countGrades(rawA,s); const g=Object.values(c).reduce((a,b)=>a+b,0)-c['----']; return g?Math.round(c['IN']/g*100):0; })(),
+  })).filter(m=>m.total>0).sort((a,b)=>b.total-a.total);
+
+  if (matIN.length === 0) {
+    matRiesgoDiv.innerHTML = '<p style="color:var(--green)">✓ Ninguna materia con IN</p>';
+  } else {
+    matRiesgoDiv.innerHTML = matIN.map(m => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:var(--surface2);border-radius:8px;margin-bottom:8px;border:1px solid #f8717133">
+        <div>
+          <strong style="color:var(--red)">${m.s}</strong>
+          <div style="font-size:0.8rem;color:var(--muted)">Grupo A: ${m.inA} IN · Grupo B: ${m.inB} IN</div>
+        </div>
+        <span style="color:var(--red);font-weight:700;font-size:1.1rem">${m.total} IN</span>
+      </div>
+    `).join('');
+  }
+
+  // Tabla global riesgo
+  let html = `<table><thead><tr>
+    <th>Alumno</th><th>Grupo</th><th>Positivas</th><th>Negativas (IN)</th><th>Sin Cal.</th><th>% Positivas</th><th>Nivel</th>
+  </tr></thead><tbody>`;
+
+  allData.forEach(a => {
+    const pos = a.row.filter(g=>isPositive(g)).length;
+    const neg = a.row.filter(g=>isNegative(g)).length;
+    const nc = a.row.filter(g=>normalize(g)==='----').length;
+    const graded = 10 - nc;
+    const pct = graded ? Math.round(pos/graded*100) : 0;
+    const nivel = neg >= 2 ? ['<span style="color:var(--red);font-weight:700">ALTO</span>','var(--red)']
+                : neg === 1 ? ['<span style="color:var(--yellow);font-weight:700">MEDIO</span>','var(--yellow)']
+                : ['<span style="color:var(--green)">NINGUNO</span>','var(--green)'];
+    html += `<tr>
+      <td style="font-weight:700;color:var(--accent)">${a.id}</td>
+      <td>${a.group}</td>
+      <td style="color:var(--green)">${pos}</td>
+      <td style="color:${neg>0?'var(--red)':'var(--muted)'};font-weight:${neg>0?'700':'400'}">${neg}</td>
+      <td style="color:var(--muted)">${nc}</td>
+      <td style="color:${pct>=80?'var(--green)':pct>=60?'var(--yellow)':'var(--red)'}">${pct}%</td>
+      <td>${nivel[0]}</td>
+    </tr>`;
+  });
+
+  html += '</tbody></table>';
+  document.getElementById('tablaRiesgo').innerHTML = html;
+}
+
+// ============================================================
+// NAV
+// ============================================================
+let initialized = {};
+
+function showTab(id) {
+  document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+
+  if (!initialized[id]) {
+    initialized[id] = true;
+    if (id === 'materias') { buildMateriaChart('all'); buildSubjectCards('all'); }
+    if (id === 'alumnos') { buildAlumnoChart('A'); buildAlumnoTable('A'); }
+    if (id === 'comparativa') { buildComparativa(); }
+    if (id === 'riesgo') { buildRiesgo(); }
+  }
+}
+</script>
+</body>
+</html>
