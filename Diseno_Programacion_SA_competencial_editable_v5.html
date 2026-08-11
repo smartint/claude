@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+
+<html lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>Editor de Diseño de Programación y SA</title>
+<style>
+:root{
+  --bg:#f4f7fb;--panel:#ffffff;--text:#172033;--muted:#657086;--line:#dfe5ef;
+  --accent:#3f63d8;--accent2:#eef2ff;--danger:#b42318;--ok:#147d64;--shadow:0 12px 32px rgba(25,38,75,.08)
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+button,input{font:inherit}
+button{cursor:pointer}
+.app{min-height:100vh;display:grid;grid-template-columns:300px 1fr}
+.sidebar{position:sticky;top:0;height:100vh;background:#172033;color:#fff;padding:22px 16px;overflow:auto}
+.brand{font-weight:800;font-size:20px;line-height:1.2;margin:2px 8px 18px}
+.brand small{display:block;font-weight:500;font-size:12px;color:#aab4c7;margin-top:7px}
+.search{width:100%;border:1px solid #354057;background:#202a3f;color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:12px;outline:none}
+.nav-item{width:100%;text-align:left;border:0;background:transparent;color:#d9e0ee;border-radius:10px;padding:10px 11px;margin:3px 0;line-height:1.25}
+.nav-item:hover,.nav-item.active{background:#2a3752;color:#fff}
+.sidebar-actions{display:grid;gap:8px;margin-top:16px}
+.sidebar-actions button{border:1px solid #3b4862;background:#243149;color:#fff;padding:9px 10px;border-radius:10px}
+.main{min-width:0}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(244,247,251,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:12px 22px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.topbar button{border:1px solid var(--line);background:#fff;padding:9px 12px;border-radius:10px;color:var(--text)}
+.topbar .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.topbar .success{background:var(--ok);color:#fff;border-color:var(--ok)}
+.status{margin-left:auto;color:var(--muted);font-size:13px}
+.workspace{max-width:1120px;margin:0 auto;padding:26px}
+.hero{background:linear-gradient(135deg,#172033,#304a9d);color:#fff;border-radius:18px;padding:28px 30px;margin-bottom:20px;box-shadow:var(--shadow)}
+.hero h1{margin:0;font-size:clamp(24px,4vw,38px);line-height:1.12}
+.hero p{margin:10px 0 0;color:#dfe6ff}
+.section-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;margin:16px 0;box-shadow:var(--shadow);overflow:hidden}
+.section-head{display:flex;gap:10px;align-items:center;padding:14px 16px;background:#fbfcff;border-bottom:1px solid var(--line)}
+.drag{color:#98a2b3;user-select:none}
+.title-edit{flex:1;border:0;background:transparent;font-size:20px;font-weight:800;color:var(--text);outline:none;min-width:0}
+.mini-actions{display:flex;gap:6px}
+.mini-actions button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 8px}
+.mini-actions .danger{color:var(--danger)}
+.editor-wrap{padding:16px}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:#f8faff}
+.toolbar button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 9px}
+.editor{min-height:160px;border:1px solid var(--line);border-radius:0 0 10px 10px;padding:18px;outline:none;line-height:1.62;background:#fff}
+.editor:focus{border-color:#8fa4ee;box-shadow:0 0 0 3px rgba(63,99,216,.09)}
+.editor p{margin:.5em 0 1em}
+.editor a{color:#2755c7}
+.editor blockquote{border-left:4px solid #9db0ee;background:#f5f7ff;margin:12px 0;padding:10px 14px}
+.footer-note{color:var(--muted);font-size:13px;text-align:center;padding:20px}
+.toast{position:fixed;right:22px;bottom:22px;background:#172033;color:#fff;border-radius:10px;padding:11px 14px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:99}
+.toast.show{opacity:1;transform:translateY(0)}
+.preview .toolbar,.preview .mini-actions,.preview .drag{display:none}
+.preview .title-edit{pointer-events:none}
+.preview .editor{border:0;padding:20px;background:transparent}
+.preview .editor-wrap{padding-top:0}
+@media(max-width:850px){
+  .app{grid-template-columns:1fr}
+  .sidebar{position:relative;height:auto}
+  .sidebar nav{display:flex;gap:6px;overflow:auto;padding-bottom:4px}
+  .nav-item{min-width:220px}
+  .sidebar-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .workspace{padding:14px}
+  .topbar{padding:10px}
+  .status{width:100%;margin-left:0}
+}
+@media print{
+  .sidebar,.topbar,.toolbar,.mini-actions,.drag{display:none!important}
+  .app{display:block}
+  body{background:#fff}
+  .workspace{max-width:none;padding:0}
+  .hero{box-shadow:none;border-radius:0}
+  .section-card{box-shadow:none;break-inside:avoid}
+}
+</style>
+<style>
+/* Mejoras v2 */
+.editor a{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.preview .editor[contenteditable="false"]{user-select:text}
+.preview .title-edit:disabled{opacity:1;color:var(--text);-webkit-text-fill-color:var(--text);background:transparent}
+.readonly-badge{display:none;font-size:12px;font-weight:700;color:#147d64;background:#eaf8f3;border:1px solid #b9e6d7;border-radius:999px;padding:5px 9px}
+.preview .readonly-badge{display:inline-flex}
+.enhance-panel{background:#fff;border:1px solid var(--line);border-radius:16px;margin:0 0 18px;box-shadow:var(--shadow);overflow:hidden}
+.enhance-panel summary{cursor:pointer;padding:14px 16px;font-weight:800;background:#fbfcff}
+.enhance-body{padding:15px}
+.var-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:10px}
+.var-field label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.var-field input{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+.var-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.var-actions button,.prompt-copy{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 10px}
+.var-actions .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.detected-vars{font-size:13px;color:var(--muted);margin-top:9px;line-height:1.5}
+.section-status{border:1px solid var(--line);background:#fff;border-radius:9px;padding:6px 8px}
+.section-card[data-status="progress"]{border-left:5px solid #d89220}
+.section-card[data-status="done"]{border-left:5px solid #38b38b}
+.nav-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#8b95a8;margin-right:7px}
+.nav-dot.progress{background:#d89220}.nav-dot.done{background:#38b38b}
+.prompt-row{display:flex;gap:7px;flex-wrap:wrap;padding:0 16px 16px}
+.prompt-copy{color:#2755c7}
+.preview .enhance-panel,.preview .prompt-row{display:none!important}
+.preview .section-status{pointer-events:none}
+@media(max-width:900px){.var-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.var-grid{grid-template-columns:1fr}}
+</style></head>
+<body class="preview">
+<div class="app">
+<aside class="sidebar">
+<div class="brand">Editor SA Competencial<small>Documento editable · HTML autónomo</small></div>
+<input class="search" id="search" placeholder="Buscar apartado…"/>
+<nav id="nav"><button class="nav-item">1. Deconstrucción Criterios de Evaluación</button><button class="nav-item">2. Elaboración Rúbricas</button><button class="nav-item">3. Recopilación ecosistema de herramientas para conformar una base de conocimiento para NotebookLM</button><button class="nav-item">4. Secuenciación de SAs a lo largo de un curso</button><button class="nav-item">5. Desarrollo de cada una de las SAs</button><button class="nav-item">6. Concreción de la SA para presentársela al alumnado</button><button class="nav-item">7. Elaboración de las Medidas de Apoyo y Refuerzo individualizado</button><button class="nav-item">8. Elaboración del Plan de Recuperación</button><button class="nav-item">9. Elaborando una herramienta de calificación y seguimiento</button><button class="nav-item">Site creado por Norberto y Unai</button></nav>
+<div class="sidebar-actions">
+<button id="addSection">＋ Añadir apartado</button>
+<button id="resetBtn">↺ Restaurar original</button>
+</div>
+</aside>
+<main class="main">
+<div class="topbar">
+<button id="previewBtn">Volver a edición</button><span class="readonly-badge">🔒 Solo lectura</span>
+<button id="saveBtn">Guardar borrador</button>
+<button id="printBtn">Imprimir / PDF</button>
+<button class="success" id="exportBtn">Exportar nuevo HTML</button>
+<span class="status" id="status">Guardado · 13:27</span>
+</div>
+<div class="workspace">
+<section class="hero">
+<h1 contenteditable="true" id="docTitle">Diseño Programación y SA para evaluación Primaria, ESO y Bachillerato</h1>
+<p>Haz clic en cualquier título o texto para editar. Los cambios se guardan automáticamente en este navegador.</p>
+</section>
+<details class="enhance-panel" id="variablesPanel"><summary>⚙ Variables y sustituciones rápidas</summary><div class="enhance-body"><div class="var-grid"><div class="var-field"><label>Materia / ámbito</label><input id="vMateria" placeholder="Ej. Música"/></div><div class="var-field"><label>Curso / nivel</label><input id="vCurso" placeholder="Ej. 2º ESO"/></div><div class="var-field"><label>N.º de SA</label><input id="vSA" placeholder="Ej. 1"/></div><div class="var-field"><label>N.º de sesión</label><input id="vSesion" placeholder="Ej. 2"/></div><div class="var-field"><label>Horas semanales</label><input id="vHoras" placeholder="Ej. 3"/></div></div><div class="var-actions"><button class="primary" id="applyVars">Aplicar sustituciones</button><button id="detectVars">Detectar marcadores [ ]</button><button id="clearVars">Limpiar campos</button></div><div class="detected-vars" id="detectedVars">Los cambios sustituyen texto sin eliminar el formato.</div></div></details><div id="sections"><section class="section-card" data-id="s1" id="s1">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="1. Deconstrucción Criterios de Evaluación"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>[Cambiar longitud de la respuesta en configuración del cuaderno a “LA MÁS LARGA”] (Notebook) Añadir como fuente el currículo así como las rúbricas del área o materia, renombrando estas últimas como "Rúbricas Consejería"</p>
+<p>(<b>Notebook</b>) Deconstrucción de los Criterios de Evaluación del nivel y área/materia seleccionados (entre corchetes):</p>
+<p>Utiliza este Prompt indicando Materia y Nivel (Seleccionar sólo Currículo y Rúbricas): ○ "<i>Actúa como un docente experto en la normativa LOMLOE de Canarias. Tienes acceso a los documentos curriculares y las rúbricas proporcionados. TU TAREA: Analizar los Criterios de Evaluación del nivel indicado y diseñar su evaluación, asegurando el uso exhaustivo de todos los Descriptores Operativos oficiales. DATOS DE ENTRADA: Materia y Nivel: [MÚSICA 2º ESO]. DEFINICIÓN TERMINOLÓGICA: 'Instrumento de Evaluación': Se refiere exclusivamente al PRODUCTO, EVIDENCIA O TAREA (ej: Guía de Audición, Podcast, Mural). INSTRUCCIONES DE PROCESAMIENTO (Sigue este orden): PASO 1: Inventario del Criterio Identifica el texto completo del Criterio y la lista completa de sus Descriptores Operativos asociados. PASO 2: Diseño de Productos Diseña 1 o 2 Instrumentos (Productos) que cubran todo el texto del criterio. PASO 3: Distribución OBLIGATORIA de Descriptores. Reparte la totalidad de los descriptores de la lista oficial entre los productos diseñados. REGLA DE ORO: No puede quedar ningún descriptor sin asignar. Si un descriptor es difícil de encajar, asignalo al producto donde tenga más sentido, pero debe aparecer. Ejemplo: Si el criterio tiene 5 descriptores y el Producto 1 usa 3, el Producto 2 debe incluir obligatoriamente los 2 restantes (y puede repetir alguno si es necesario). PASO 4: Generación de Tabla. Genera la tabla con las columnas solicitadas. En la columna de descriptores, asegúrate de que la suma de las filas de un mismo criterio contiene TODOS los descriptores oficiales de dicho criterio. N.º Criterio, Bloque de Descriptores (Específicos), Parte del Criterio Evaluada (Cita Textual), Instrumento de Evaluación (Producto Numerado) Columna 4: Formato numérico [Criterio].[Secuencia] (Ej: 1.1.1. Guía de Audición). VERIFICACIÓN FINAL: Revisa criterio por criterio. ¿Están todos los descriptores del currículo oficial presentes en la tabla? Si no, corrígelo antes de mostrar el resultado."</i></p>
+<p>(<b>Notebook</b>) Copiar la salida y añadirla como fuente cambiando el nombre por "<u>02. Deconstrucción Criterios</u>".</p></div>
+</div></section><section class="section-card" data-id="s2" id="s2">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="2. Elaboración Rúbricas"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>(<b>Notebook</b>) Añadir este texto como fuente en NotebookLM con el nombre “<u>03. Pautas elaboración rúbricas</u>”: <a href="https://bit.ly/4qqARi8" rel="noopener" target="_blank">https://bit.ly/4qqARi8</a></p>
+<p>(<b>Notebook</b>) Elabora las rúbricas con el siguiente prompt (<i>Seleccionar las fuentes Currículo, Rúbricas Consejería, Pautas elaboración rúbricas y Deconstrucción Criterios): ○ "Elabora las rúbricas de cada uno de los Instrumentos de Evaluación de la fuente "Deconstrucción Criterios" teniendo en cuenta las "Pautas elaboración rúbricas" y las "Rúbricas Consejería" para el nivel, indicando la Dimensión, y poniendo en negrita entre otros elementos, los Graduadores dentro de cada rúbrica. Añade un ejemplo de cómo sería el producto elaborado para cada grado (INS, SUF...). Asegúrate antes de contestar de que has elaborado las rúbricas de todos los instrumentos de evaluación" ○ Copiar la salida y añadirla como fuente cambiando el nombre por “04. Rúbricas propias”. Guardar como Nota y exportar a Documentos (para utilizar más tarde)</i> ¡¡Eliminar la fuente “Rúbricas Consejería”!!</p></div>
+</div></section><section class="section-card" data-id="s3" id="s3">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="3. Recopilación ecosistema de herramientas para conformar una base de conocimiento para NotebookLM"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>[Cambiar modelo a FAST] (<b>Gemini</b>) Calendario educativo: “<i>Dame un listado de todas las efemérides del calendario escolar para las Islas Canarias”</i>. Copiar y pegar en Notebook como fuente y lo titulamos “<u>05. Calendario educativo”.</u></p>
+<p>(<b>Gemini</b>) Rutinas de pensamiento y Dinámicas de grupo: “<i>Dame un esquema con todas las rutinas de pensamiento y dinámicas de grupo que conozcas dando una breve explicación de cada una de ellas</i>”. Copiar y pegar en Notebook como fuente. Y lo titulamos “<u>06. Rutinas de pensamiento y dinámicas de grupo</u>”.</p>
+<p>(<b>Gemini</b>) Técnicas y Dinámicas educativas: “<i>Dame un listado de Técnicas y Dinámicas educativas que conozcas (Flipped Classroom, Design Thinking, Estaciones de Aprendizaje, Aprendizaje y Servicio...) con una breve explicación de cada una de ellas”</i>. Copiar y pegar en Notebook como fuente. Y lo titulamos “<u>07. Técnicas y dinámicas educativas</u>”.</p>
+<p>(<b>Gemini</b>) Fases de David Merrill: “<i>Haz un desglose de las distintas fases de David Merrill explicando en qué consiste cada una de ellas”</i>. Copiar y pegar en Notebook como fuente. Y lo titulamos “<u>08. Fases de David Merrill</u>”.</p>
+<p>(<b>Notebook</b>) Descarga el siguiente ejemplo de proyecto de dirección de un centro educativo para adaptar la secuenciación de los contenidos a sus objetivos prioritarios así como a sus planes y programas y renombrarlo como “<u>09. Objetivos de centro, Planes y Programas</u>”: <a href="https://bit.ly/4b00amc" rel="noopener" target="_blank">https://bit.ly/4b00amc</a></p></div>
+</div></section><section class="section-card" data-id="s4" id="s4">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="4. Secuenciación de SAs a lo largo de un curso"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>(<b>Notebook</b>) Genera la programación secuenciando las SA con este prompt (Seleccionar todas las fuentes salvo “Rúbricas Consejería”):</p>
+<p>○ “<i>Distribuye los Contenidos, Criterios de Evaluación y Saberes Básicos de [2º de ESO] en 9 Situaciones de Aprendizaje agrupadas por Evaluaciones (1ª: Septiembre, Octubre, Noviembre, Diciembre; 2ª: Enero, Febrero, Marzo; 3ª: Abril, Mayo Junio) que tengan en cuenta las distintas fechas relevantes del “Calendario Escolar”, los “Objetivos de centro, Planes y Programas”, las “Rúbricas propias” y los Instrumentos de Evaluación que aparecen en ellas. Añade un Título a cada SA generada.</i>”</p>
+<p>○ Copiar la salida y añadirla como fuente cambiando el nombre por “<u>10. Programación Didáctica</u>”. Guardar como Nota y exportar a Documentos (para utilizar más tarde)</p></div>
+</div></section><section class="section-card" data-id="s5" id="s5">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="5. Desarrollo de cada una de las SAs"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>(<b>Notebook</b>) Añadir este texto como fuente en NotebookLM con el nombre “<u>11. Aplicación de los principios DUA</u>”: <a href="https://bit.ly/49yZ3cd" rel="noopener" target="_blank">https://bit.ly/49yZ3cd</a></p>
+<p>(<b>Notebook</b>) Genera la SA para docente:</p>
+<p>○ <i>Desarrolla la Situación de Aprendizaje nº 1, distribuyendo los contenidos que se van a impartir en 6 sesiones teniendo en cuenta que la materia se imparte en [nº de horas] semanales y teniendo en cuenta los principios de David Merrill. Indica los elementos curriculares y planes y programas que se trabajarán en esta SA. Cada sesión se distribuirá preferentemente con un mínimo de 2 tareas teniendo en cuenta alguna técnica o dinámica metodológica, señalando para cada una de ellas: 1. el título y la duración en minutos de la tarea; 2. una Descripción lo más detallada posible con el rol del docente y el del alumnado; 3. las distintas rutinas de pensamiento y dinámicas de grupo que se utilizarán explicando en qué consiste; 4. el tipo de agrupamiento; 5. cómo se aplican de manera detallada los principios DUA (representación, acción/expresión, implicación) en la tarea para garantizar la accesibilidad; 6 qué Instrumentos de Evaluación/Productos generará el alumnado y qué parte del Criterio de Evaluación se evaluará con cada Producto (en caso que sea evaluable)</i>; <u>7. los recursos y materiales necesarios</u></p>
+<p>○ Copiar la salida y añadirla como fuente cambiando el nombre por “<u>12. SA 1 para docente</u>”.</p>
+<p>(<b>Notebook</b>) (si queremos más detalles) “<i>Desarrolla en detalle la sesión [nº de la sesión] de la SA [nº de la SA]</i>”</p>
+<p>○ <i>Copiar la salida y añadirla como fuente cambiando el nombre por “12.1 SA 1 Sesión 1 para docente” y generar infografía.</i></p></div>
+</div></section><section class="section-card" data-id="s6" id="s6">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="6. Concreción de la SA para presentársela al alumnado"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>(<b>Notebook</b>) <i>Generar la explicación para el alumnado</i> (Seleccionar sólo SA1 para docente):</p>
+<p>○ “<i>Genera un guion de la Situación de Aprendizaje [nº 1], eliminando los detalles técnicos para explicarle al alumnado qué es lo que vamos a hacer</i>”</p>
+<p>○ <i>Copiar la salida y añadirla como fuente cambiando el nombre por “13. SA1 para alumnado</i>” y generar presentación</p></div>
+</div></section><section class="section-card" data-id="s7" id="s7">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="7. Elaboración de las Medidas de Apoyo y Refuerzo individualizado"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>(<b>Notebook</b>) Añadir este documento como fuente en NotebookLM con el nombre “<u>14. Pautas elaboración Medidas de Apoyo y Refuerzo Evaluación Continua</u>”: <a href="https://bit.ly/4cc5q58" rel="noopener" target="_blank">https://bit.ly/4cc5q58</a></p>
+<p>OPCIÓN A: “<i>Tengo un alumno que ha suspendido el Criterio [nº Criterio e Instrumento de evaluación] en la SA [nº de SA]. Elabora un Plan de Apoyo y Refuerzo teniendo en cuenta las "Pautas para la elaboración de las Medidas de Refuerzo" para que ese alumno adquiera las capacidades que indica el o los Criterios de Evaluación no superados teniendo en cuenta el DUA y que se pueda implementar a lo largo del desarrollo de las [SAs del siguiente trimestre]</i>”</p>
+<p>OPCIÓN B: Adaptando la salida a los modelos del Centro de Desarrollo Curricular: “<i>Elabora un Plan de Apoyo y Refuerzo.</i></p>
+<p><i>REGLA ESTRICTA DE PRIVACIDAD: Para cumplir con la normativa de protección de datos, no debes inventar ni solicitar ningún dato personal. En el apartado de datos identificativos, utiliza exclusivamente la etiqueta "[DATOS ANONIMIZADOS]".</i></p>
+<p><i>A continuación, te proporciono el contexto general del caso:</i></p>
+<p><i>Materia/Ámbito: [Ej: Música]</i></p>
+<p><i>Curso: [Ej: 2º ESO]</i></p>
+<p><i>Perfil general de dificultades: [Ej: Alumno con desmotivación y falta de base en la comprensión lectora / Alumno que se esfuerza pero le cuesta retener conceptos abstractos y tiene problemas de organización].</i></p>
+<p><i>Criterios/Instrumentos no superados: [Ej: Criterio 1.1 mediante rúbrica de análisis de audición].</i></p>
+<p><i>Situaciones de Aprendizaje (SA) del próximo trimestre: [Ej: SA 4: "Melodías de Tregua", SA 5: "Raíces y Ritmos", SA 6: "Ecosostenibilidad Digital"].</i></p>
+<p><i>Basándote en este perfil, redacta el contenido para los siguientes apartados del formulario oficial:</i></p>
+<p><i>DATOS DEL ALUMNO/A &gt; * Nombre, Apellidos, CIAL, Centro: [DATOS ANONIMIZADOS]</i></p>
+<p><i>Materia, Curso: (Los indicados arriba).</i></p>
+<p><i>1.- DATOS DE INTERÉS RECOGIDOS EN EL EXPEDIENTE &gt; * [DATOS ANONIMIZADOS].</i></p>
+<p><i>2.- ANÁLISIS DE LA SITUACIÓN DEL ALUMNO/A &gt; * Transcribe la siguiente tabla con los valores lógicos según el perfil: Absentismo: [Sí/No], Interés y Motivación: [Sí/No], Trabajo cooperativo: [Sí/No], Dificultades actitudinales: [Sí/No], Organización: [Sí/No], Realización de actividades: [Sí/No], Escucha activa: [Sí/No].</i></p>
+<p><i>3.- ASPECTOS A MEJORAR EN EL PROCESO DE APRENDIZAJE &gt; * Selecciona y lista solo los 4 o 5 aspectos más críticos a trabajar de entre los siguientes (añadiendo una breve justificación metodológica al lado de cada uno): Secuenciación de tareas, Expresión oral/escrita, Psicomotricidad, Razonamiento, Implicación, Cálculo matemático, Resiliencia, Inmadurez, Autoestima, Indisciplina, Comprensión oral/escrita, Cooperación, Formas de acceso al conocimiento.</i></p>
+<p><i>4.- DESARROLLO DEL PLAN &gt; * 4.1 Elementos curriculares: Desglose en Competencias Específicas, Criterios de evaluación y Saberes Básicos que se trabajan y que ayuden a mejorar el proceso de aprendizaje según las dificultades marcadas.</i></p>
+<p><i>4.2 Metodología: Describe en un párrafo los recursos, agrupamientos o espacios a utilizar (ej. docencia compartida, uso de TIC, aprendizaje basado en proyectos).</i></p>
+<p><i>4.3 Actividades y medidas: Propón 3 o 4 actividades concretas generales de refuerzo (ej. andamiajes, glosarios visuales).</i></p>
+<p><i>4.4 Instrumentos de evaluación: Enumera las herramientas que usarás (ej. rúbricas, porfolio, listas de cotejo).</i></p>
+<p><i>4.5 Seguimiento: Desarrolla de forma extensa cómo el refuerzo se realizará de manera invisible pero constante durante las sesiones ordinarias de las Situaciones de Aprendizaje (SA) indicadas en el contexto. Para cada SA, estructura la información de la siguiente manera:</i></p>
+<p><i>Nombre de la SA (y temporalización aproximada)</i></p>
+<p><i>Foco: Qué aspecto concreto del Criterio no superado se va a trabajar.</i></p>
+<p><i>Acción de Refuerzo: Describe detalladamente la dinámica exacta en el aula (ej. plantillas, modelado, tutoría entre iguales) explicando cómo el alumno interacciona con la tarea ordinaria pero con el ajuste necesario para superar el criterio.”</i></p></div>
+</div></section><section class="section-card" data-id="s8" id="s8">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="8. Elaboración del Plan de Recuperación"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>(<b>Notebook</b>) Añadir este documento como fuente en NotebookLM con el nombre “<u>15. Pautas elaboración Plan de Recuperación de materias pendientes</u>”: <a href="https://bit.ly/3QcaaAh" rel="noopener" target="_blank">https://bit.ly/3QcaaAh</a> , así como la Programación Didáctica del curso anterior con el nombre “<u>16. Programación Didáctica de [curso pendiente]</u>”</p>
+<p>“<i>Elabora un Plan de Recuperación teniendo en cuenta las "Pautas elaboración Plan de Recuperación de materias pendientes" para que ese alumno adquiera las capacidades que indican los Criterios de Evaluación de la Programación Didáctica [Programación Didáctica del curso anterior] teniendo en cuenta el DUA y que se pueda implementar a lo largo de la actual "Programación Didáctica" del curso actual [especificar]</i></p></div>
+</div></section><section class="section-card" data-id="s9" id="s9">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="9. Elaborando una herramienta de calificación y seguimiento"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p>(<b>Gemini</b>) Ir a Gemini, en Herramientas seleccionar “<i>Canvas</i>” y el modelo “<i>Pro</i>”,</p>
+<p>Subir la “10. Programación Didáctica”, el “01. Currículo”, “04. Rúbricas propias” y el Kit básico para evaluar (<a href="https://bit.ly/4cEc5X7" rel="noopener" target="_blank">https://bit.ly/4cEc5X7</a>) (¡¡IMPORTANTE: NO SUBIR NI UTILIZAR NINGÚN DATO DE CARÁCTER PERSONAL. SIEMPRE UTILIZAR DATOS ANONIMIZADOS!!):</p>
+<p>“<i>Crea una aplicación [en un único archivo html] para calificar al alumnado (con datos anonimizados), que permita poner una nota a cada Criterio de Evaluación en función del instrumento de evaluación asociado, de manera que se determine el grado de adquisición de las Competencias Clave (recuerda que el grado de adquisición se refleja como "Poco adecuado (PA)", "Adecuado (AD)", "Muy adecuado (MA)", "Excelente (EX)") a través de los descriptores trabajados siguiendo la distribución de la Programación Didáctica</i>”</p>
+<p>“<i>Asegúrate de añadir la totalidad de Criterios e Instrumentos de Evaluación”</i></p>
+<p><i>“Distribuye las secciones para calificar entre las distintas SA del curso agrupadas por Evaluaciones (1ª: Septiembre, Octubre, Noviembre, Diciembre; 2ª: Enero, Febrero, Marzo; 3ª: Abril, Mayo Junio) siguiendo la distribución de la Programación Didáctica”</i></p>
+<p><i>“Añade botones para agregar alumnos manualmente así como para eliminarlos y editarlos”</i></p>
+<p><i>“Añade la funcionalidad de añadir observaciones a cada alumno”</i></p>
+<p><i>“Añade la funcionalidad para añadir tipología del alumno (1. “Sin Apoyo y Refuerzo”, 2. “Siguiendo Plan de Apoyo y Refuerzo”, 3. “Siguiendo Plan de Recuperación”</i></p>
+<p><i>“Añade la funcionalidad de añadir manualmente Planes de Refuerzo y Planes de Recuperación a los que se pueda añadir manualmente Instrumentos de Evaluación para calificar, asociados a CE, Descriptores Operativos, Competencias, etc. Estos Planes se podrán asociar a cada alumno”</i></p>
+<p><i>“Añade la funcionalidad de añadir manualmente Instrumentos de Evaluación para calificar, asociados a CE, Descriptores Operativos, Competencias, etc. a todos los alumnos o individualmente, independientemente de si tiene o no un Plan de Refuerzo o un Plan de Recuperación, así como añadir manualmente nuevas SA”</i></p>
+<p><i>“Para hacer el cálculo de la calificación recuerda que en la media del 2º y 3er Trimestre interviene la calificación de los Criterios de evaluación ya evaluados y no evaluados en el Trimestre actual, aunque si ha seguido un Plan de Apoyo y Refuerzo donde se trabaje ese Criterio trabajado con anterioridad, el cálculo tendrá en cuenta la calificación del Criterio del Plan”</i></p>
+<p><i>“Añade un botón para Exportar los datos en .csv”</i></p>
+<p>Copia el código e incrústalo en Google Site.</p></div>
+</div></section><section class="section-card" data-id="smsommi6zehw5o" id="smsommi6zehw5o">
+<div class="section-head">
+<span class="drag">☰</span>
+<input aria-label="Título del apartado" class="title-edit" value="Nuevo apartado"/>
+<div class="mini-actions">
+<button data-act="up" title="Subir apartado">↑</button>
+<button data-act="down" title="Bajar apartado">↓</button>
+<button data-act="dup" title="Duplicar">⧉</button>
+<button class="danger" data-act="del" title="Eliminar">✕</button>
+</div>
+</div>
+<div class="editor-wrap">
+<div class="toolbar">
+<button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+<button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+<button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+<button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+<button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+<button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+<button onclick="addLink()" title="Enlace">🔗</button>
+<button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+</div>
+<div class="editor" contenteditable="true"><p><a href="https://sites.google.com/canariaseducacion.es/instrucciones-ia-sa/inicio">Documento base.</a></p></div>
+</div></section></div>
+<div class="footer-note">App generada a partir del documento original. No requiere conexión a Internet.</div>
+</div>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const ORIGINAL_DATA = [{"id":"s1","title":"1. Deconstrucción Criterios de Evaluación","content":"\u003cp>[Cambiar longitud de la respuesta en configuración del cuaderno a “LA MÁS LARGA”] (Notebook) Añadir como fuente el currículo así como las rúbricas del área o materia, renombrando estas últimas como \"Rúbricas Consejería\"\u003c/p>\n\u003cp>(\u003cb>Notebook\u003c/b>) Deconstrucción de los Criterios de Evaluación del nivel y área/materia seleccionados (entre corchetes):\u003c/p>\n\u003cp>Utiliza este Prompt indicando Materia y Nivel (Seleccionar sólo Currículo y Rúbricas): ○ \"\u003ci>Actúa como un docente experto en la normativa LOMLOE de Canarias. Tienes acceso a los documentos curriculares y las rúbricas proporcionados. TU TAREA: Analizar los Criterios de Evaluación del nivel indicado y diseñar su evaluación, asegurando el uso exhaustivo de todos los Descriptores Operativos oficiales. DATOS DE ENTRADA: Materia y Nivel: [MÚSICA 2º ESO]. DEFINICIÓN TERMINOLÓGICA: 'Instrumento de Evaluación': Se refiere exclusivamente al PRODUCTO, EVIDENCIA O TAREA (ej: Guía de Audición, Podcast, Mural). INSTRUCCIONES DE PROCESAMIENTO (Sigue este orden): PASO 1: Inventario del Criterio Identifica el texto completo del Criterio y la lista completa de sus Descriptores Operativos asociados. PASO 2: Diseño de Productos Diseña 1 o 2 Instrumentos (Productos) que cubran todo el texto del criterio. PASO 3: Distribución OBLIGATORIA de Descriptores. Reparte la totalidad de los descriptores de la lista oficial entre los productos diseñados. REGLA DE ORO: No puede quedar ningún descriptor sin asignar. Si un descriptor es difícil de encajar, asignalo al producto donde tenga más sentido, pero debe aparecer. Ejemplo: Si el criterio tiene 5 descriptores y el Producto 1 usa 3, el Producto 2 debe incluir obligatoriamente los 2 restantes (y puede repetir alguno si es necesario). PASO 4: Generación de Tabla. Genera la tabla con las columnas solicitadas. En la columna de descriptores, asegúrate de que la suma de las filas de un mismo criterio contiene TODOS los descriptores oficiales de dicho criterio. N.º Criterio, Bloque de Descriptores (Específicos), Parte del Criterio Evaluada (Cita Textual), Instrumento de Evaluación (Producto Numerado) Columna 4: Formato numérico [Criterio].[Secuencia] (Ej: 1.1.1. Guía de Audición). VERIFICACIÓN FINAL: Revisa criterio por criterio. ¿Están todos los descriptores del currículo oficial presentes en la tabla? Si no, corrígelo antes de mostrar el resultado.\"\u003c/i>\u003c/p>\n\u003cp>(\u003cb>Notebook\u003c/b>) Copiar la salida y añadirla como fuente cambiando el nombre por \"\u003cu>02. Deconstrucción Criterios\u003c/u>\".\u003c/p>"},{"id":"s2","title":"2. Elaboración Rúbricas","content":"\u003cp>(\u003cb>Notebook\u003c/b>) Añadir este texto como fuente en NotebookLM con el nombre “\u003cu>03. Pautas elaboración rúbricas\u003c/u>”: \u003ca href=\"https://bit.ly/4qqARi8\" target=\"_blank\" rel=\"noopener\">https://bit.ly/4qqARi8\u003c/a>\u003c/p>\n\u003cp>(\u003cb>Notebook\u003c/b>) Elabora las rúbricas con el siguiente prompt (\u003ci>Seleccionar las fuentes Currículo, Rúbricas Consejería, Pautas elaboración rúbricas y Deconstrucción Criterios): ○ \"Elabora las rúbricas de cada uno de los Instrumentos de Evaluación de la fuente \"Deconstrucción Criterios\" teniendo en cuenta las \"Pautas elaboración rúbricas\" y las \"Rúbricas Consejería\" para el nivel, indicando la Dimensión, y poniendo en negrita entre otros elementos, los Graduadores dentro de cada rúbrica. Añade un ejemplo de cómo sería el producto elaborado para cada grado (INS, SUF...). Asegúrate antes de contestar de que has elaborado las rúbricas de todos los instrumentos de evaluación\" ○ Copiar la salida y añadirla como fuente cambiando el nombre por “04. Rúbricas propias”. Guardar como Nota y exportar a Documentos (para utilizar más tarde)\u003c/i> ¡¡Eliminar la fuente “Rúbricas Consejería”!!\u003c/p>"},{"id":"s3","title":"3. Recopilación ecosistema de herramientas para conformar una base de conocimiento para NotebookLM","content":"\u003cp>[Cambiar modelo a FAST] (\u003cb>Gemini\u003c/b>) Calendario educativo: “\u003ci>Dame un listado de todas las efemérides del calendario escolar para las Islas Canarias”\u003c/i>. Copiar y pegar en Notebook como fuente y lo titulamos “\u003cu>05. Calendario educativo”.\u003c/u>\u003c/p>\n\u003cp>(\u003cb>Gemini\u003c/b>) Rutinas de pensamiento y Dinámicas de grupo: “\u003ci>Dame un esquema con todas las rutinas de pensamiento y dinámicas de grupo que conozcas dando una breve explicación de cada una de ellas\u003c/i>”. Copiar y pegar en Notebook como fuente. Y lo titulamos “\u003cu>06. Rutinas de pensamiento y dinámicas de grupo\u003c/u>”.\u003c/p>\n\u003cp>(\u003cb>Gemini\u003c/b>) Técnicas y Dinámicas educativas: “\u003ci>Dame un listado de Técnicas y Dinámicas educativas que conozcas (Flipped Classroom, Design Thinking, Estaciones de Aprendizaje, Aprendizaje y Servicio...) con una breve explicación de cada una de ellas”\u003c/i>. Copiar y pegar en Notebook como fuente. Y lo titulamos “\u003cu>07. Técnicas y dinámicas educativas\u003c/u>”.\u003c/p>\n\u003cp>(\u003cb>Gemini\u003c/b>) Fases de David Merrill: “\u003ci>Haz un desglose de las distintas fases de David Merrill explicando en qué consiste cada una de ellas”\u003c/i>. Copiar y pegar en Notebook como fuente. Y lo titulamos “\u003cu>08. Fases de David Merrill\u003c/u>”.\u003c/p>\n\u003cp>(\u003cb>Notebook\u003c/b>) Descarga el siguiente ejemplo de proyecto de dirección de un centro educativo para adaptar la secuenciación de los contenidos a sus objetivos prioritarios así como a sus planes y programas y renombrarlo como “\u003cu>09. Objetivos de centro, Planes y Programas\u003c/u>”: \u003ca href=\"https://bit.ly/4b00amc\" target=\"_blank\" rel=\"noopener\">https://bit.ly/4b00amc\u003c/a>\u003c/p>"},{"id":"s4","title":"4. Secuenciación de SAs a lo largo de un curso","content":"\u003cp>(\u003cb>Notebook\u003c/b>) Genera la programación secuenciando las SA con este prompt (Seleccionar todas las fuentes salvo “Rúbricas Consejería”):\u003c/p>\n\u003cp>○ “\u003ci>Distribuye los Contenidos, Criterios de Evaluación y Saberes Básicos de [2º de ESO] en 9 Situaciones de Aprendizaje agrupadas por Evaluaciones (1ª: Septiembre, Octubre, Noviembre, Diciembre; 2ª: Enero, Febrero, Marzo; 3ª: Abril, Mayo Junio) que tengan en cuenta las distintas fechas relevantes del “Calendario Escolar”, los “Objetivos de centro, Planes y Programas”, las “Rúbricas propias” y los Instrumentos de Evaluación que aparecen en ellas. Añade un Título a cada SA generada.\u003c/i>”\u003c/p>\n\u003cp>○ Copiar la salida y añadirla como fuente cambiando el nombre por “\u003cu>10. Programación Didáctica\u003c/u>”. Guardar como Nota y exportar a Documentos (para utilizar más tarde)\u003c/p>"},{"id":"s5","title":"5. Desarrollo de cada una de las SAs","content":"\u003cp>(\u003cb>Notebook\u003c/b>) Añadir este texto como fuente en NotebookLM con el nombre “\u003cu>11. Aplicación de los principios DUA\u003c/u>”: \u003ca href=\"https://bit.ly/49yZ3cd\" target=\"_blank\" rel=\"noopener\">https://bit.ly/49yZ3cd\u003c/a>\u003c/p>\n\u003cp>(\u003cb>Notebook\u003c/b>) Genera la SA para docente:\u003c/p>\n\u003cp>○ \u003ci>Desarrolla la Situación de Aprendizaje nº 1, distribuyendo los contenidos que se van a impartir en 6 sesiones teniendo en cuenta que la materia se imparte en [nº de horas] semanales y teniendo en cuenta los principios de David Merrill. Indica los elementos curriculares y planes y programas que se trabajarán en esta SA. Cada sesión se distribuirá preferentemente con un mínimo de 2 tareas teniendo en cuenta alguna técnica o dinámica metodológica, señalando para cada una de ellas: 1. el título y la duración en minutos de la tarea; 2. una Descripción lo más detallada posible con el rol del docente y el del alumnado; 3. las distintas rutinas de pensamiento y dinámicas de grupo que se utilizarán explicando en qué consiste; 4. el tipo de agrupamiento; 5. cómo se aplican de manera detallada los principios DUA (representación, acción/expresión, implicación) en la tarea para garantizar la accesibilidad; 6 qué Instrumentos de Evaluación/Productos generará el alumnado y qué parte del Criterio de Evaluación se evaluará con cada Producto (en caso que sea evaluable)\u003c/i>; \u003cu>7. los recursos y materiales necesarios\u003c/u>\u003c/p>\n\u003cp>○ Copiar la salida y añadirla como fuente cambiando el nombre por “\u003cu>12. SA 1 para docente\u003c/u>”.\u003c/p>\n\u003cp>(\u003cb>Notebook\u003c/b>) (si queremos más detalles) “\u003ci>Desarrolla en detalle la sesión [nº de la sesión] de la SA [nº de la SA]\u003c/i>”\u003c/p>\n\u003cp>○ \u003ci>Copiar la salida y añadirla como fuente cambiando el nombre por “12.1 SA 1 Sesión 1 para docente” y generar infografía.\u003c/i>\u003c/p>"},{"id":"s6","title":"6. Concreción de la SA para presentársela al alumnado","content":"\u003cp>(\u003cb>Notebook\u003c/b>) \u003ci>Generar la explicación para el alumnado\u003c/i> (Seleccionar sólo SA1 para docente):\u003c/p>\n\u003cp>○ “\u003ci>Genera un guion de la Situación de Aprendizaje [nº 1], eliminando los detalles técnicos para explicarle al alumnado qué es lo que vamos a hacer\u003c/i>”\u003c/p>\n\u003cp>○ \u003ci>Copiar la salida y añadirla como fuente cambiando el nombre por “13. SA1 para alumnado\u003c/i>” y generar presentación\u003c/p>"},{"id":"s7","title":"7. Elaboración de las Medidas de Apoyo y Refuerzo individualizado","content":"\u003cp>(\u003cb>Notebook\u003c/b>) Añadir este documento como fuente en NotebookLM con el nombre “\u003cu>14. Pautas elaboración Medidas de Apoyo y Refuerzo Evaluación Continua\u003c/u>”: \u003ca href=\"https://bit.ly/4cc5q58\" target=\"_blank\" rel=\"noopener\">https://bit.ly/4cc5q58\u003c/a>\u003c/p>\n\u003cp>OPCIÓN A: “\u003ci>Tengo un alumno que ha suspendido el Criterio [nº Criterio e Instrumento de evaluación] en la SA [nº de SA]. Elabora un Plan de Apoyo y Refuerzo teniendo en cuenta las \"Pautas para la elaboración de las Medidas de Refuerzo\" para que ese alumno adquiera las capacidades que indica el o los Criterios de Evaluación no superados teniendo en cuenta el DUA y que se pueda implementar a lo largo del desarrollo de las [SAs del siguiente trimestre]\u003c/i>”\u003c/p>\n\u003cp>OPCIÓN B: Adaptando la salida a los modelos del Centro de Desarrollo Curricular: “\u003ci>Elabora un Plan de Apoyo y Refuerzo.\u003c/i>\u003c/p>\n\u003cp>\u003ci>REGLA ESTRICTA DE PRIVACIDAD: Para cumplir con la normativa de protección de datos, no debes inventar ni solicitar ningún dato personal. En el apartado de datos identificativos, utiliza exclusivamente la etiqueta \"[DATOS ANONIMIZADOS]\".\u003c/i>\u003c/p>\n\u003cp>\u003ci>A continuación, te proporciono el contexto general del caso:\u003c/i>\u003c/p>\n\u003cp>\u003ci>Materia/Ámbito: [Ej: Música]\u003c/i>\u003c/p>\n\u003cp>\u003ci>Curso: [Ej: 2º ESO]\u003c/i>\u003c/p>\n\u003cp>\u003ci>Perfil general de dificultades: [Ej: Alumno con desmotivación y falta de base en la comprensión lectora / Alumno que se esfuerza pero le cuesta retener conceptos abstractos y tiene problemas de organización].\u003c/i>\u003c/p>\n\u003cp>\u003ci>Criterios/Instrumentos no superados: [Ej: Criterio 1.1 mediante rúbrica de análisis de audición].\u003c/i>\u003c/p>\n\u003cp>\u003ci>Situaciones de Aprendizaje (SA) del próximo trimestre: [Ej: SA 4: \"Melodías de Tregua\", SA 5: \"Raíces y Ritmos\", SA 6: \"Ecosostenibilidad Digital\"].\u003c/i>\u003c/p>\n\u003cp>\u003ci>Basándote en este perfil, redacta el contenido para los siguientes apartados del formulario oficial:\u003c/i>\u003c/p>\n\u003cp>\u003ci>DATOS DEL ALUMNO/A &gt; * Nombre, Apellidos, CIAL, Centro: [DATOS ANONIMIZADOS]\u003c/i>\u003c/p>\n\u003cp>\u003ci>Materia, Curso: (Los indicados arriba).\u003c/i>\u003c/p>\n\u003cp>\u003ci>1.- DATOS DE INTERÉS RECOGIDOS EN EL EXPEDIENTE &gt; * [DATOS ANONIMIZADOS].\u003c/i>\u003c/p>\n\u003cp>\u003ci>2.- ANÁLISIS DE LA SITUACIÓN DEL ALUMNO/A &gt; * Transcribe la siguiente tabla con los valores lógicos según el perfil: Absentismo: [Sí/No], Interés y Motivación: [Sí/No], Trabajo cooperativo: [Sí/No], Dificultades actitudinales: [Sí/No], Organización: [Sí/No], Realización de actividades: [Sí/No], Escucha activa: [Sí/No].\u003c/i>\u003c/p>\n\u003cp>\u003ci>3.- ASPECTOS A MEJORAR EN EL PROCESO DE APRENDIZAJE &gt; * Selecciona y lista solo los 4 o 5 aspectos más críticos a trabajar de entre los siguientes (añadiendo una breve justificación metodológica al lado de cada uno): Secuenciación de tareas, Expresión oral/escrita, Psicomotricidad, Razonamiento, Implicación, Cálculo matemático, Resiliencia, Inmadurez, Autoestima, Indisciplina, Comprensión oral/escrita, Cooperación, Formas de acceso al conocimiento.\u003c/i>\u003c/p>\n\u003cp>\u003ci>4.- DESARROLLO DEL PLAN &gt; * 4.1 Elementos curriculares: Desglose en Competencias Específicas, Criterios de evaluación y Saberes Básicos que se trabajan y que ayuden a mejorar el proceso de aprendizaje según las dificultades marcadas.\u003c/i>\u003c/p>\n\u003cp>\u003ci>4.2 Metodología: Describe en un párrafo los recursos, agrupamientos o espacios a utilizar (ej. docencia compartida, uso de TIC, aprendizaje basado en proyectos).\u003c/i>\u003c/p>\n\u003cp>\u003ci>4.3 Actividades y medidas: Propón 3 o 4 actividades concretas generales de refuerzo (ej. andamiajes, glosarios visuales).\u003c/i>\u003c/p>\n\u003cp>\u003ci>4.4 Instrumentos de evaluación: Enumera las herramientas que usarás (ej. rúbricas, porfolio, listas de cotejo).\u003c/i>\u003c/p>\n\u003cp>\u003ci>4.5 Seguimiento: Desarrolla de forma extensa cómo el refuerzo se realizará de manera invisible pero constante durante las sesiones ordinarias de las Situaciones de Aprendizaje (SA) indicadas en el contexto. Para cada SA, estructura la información de la siguiente manera:\u003c/i>\u003c/p>\n\u003cp>\u003ci>Nombre de la SA (y temporalización aproximada)\u003c/i>\u003c/p>\n\u003cp>\u003ci>Foco: Qué aspecto concreto del Criterio no superado se va a trabajar.\u003c/i>\u003c/p>\n\u003cp>\u003ci>Acción de Refuerzo: Describe detalladamente la dinámica exacta en el aula (ej. plantillas, modelado, tutoría entre iguales) explicando cómo el alumno interacciona con la tarea ordinaria pero con el ajuste necesario para superar el criterio.”\u003c/i>\u003c/p>"},{"id":"s8","title":"8. Elaboración del Plan de Recuperación","content":"\u003cp>(\u003cb>Notebook\u003c/b>) Añadir este documento como fuente en NotebookLM con el nombre “\u003cu>15. Pautas elaboración Plan de Recuperación de materias pendientes\u003c/u>”: \u003ca href=\"https://bit.ly/3QcaaAh\" target=\"_blank\" rel=\"noopener\">https://bit.ly/3QcaaAh\u003c/a> , así como la Programación Didáctica del curso anterior con el nombre “\u003cu>16. Programación Didáctica de [curso pendiente]\u003c/u>”\u003c/p>\n\u003cp>“\u003ci>Elabora un Plan de Recuperación teniendo en cuenta las \"Pautas elaboración Plan de Recuperación de materias pendientes\" para que ese alumno adquiera las capacidades que indican los Criterios de Evaluación de la Programación Didáctica [Programación Didáctica del curso anterior] teniendo en cuenta el DUA y que se pueda implementar a lo largo de la actual \"Programación Didáctica\" del curso actual [especificar]\u003c/i>\u003c/p>"},{"id":"s9","title":"9. Elaborando una herramienta de calificación y seguimiento","content":"\u003cp>(\u003cb>Gemini\u003c/b>) Ir a Gemini, en Herramientas seleccionar “\u003ci>Canvas\u003c/i>” y el modelo “\u003ci>Pro\u003c/i>”,\u003c/p>\n\u003cp>Subir la “10. Programación Didáctica”, el “01. Currículo”, “04. Rúbricas propias” y el Kit básico para evaluar (\u003ca href=\"https://bit.ly/4cEc5X7\" target=\"_blank\" rel=\"noopener\">https://bit.ly/4cEc5X7\u003c/a>) (¡¡IMPORTANTE: NO SUBIR NI UTILIZAR NINGÚN DATO DE CARÁCTER PERSONAL. SIEMPRE UTILIZAR DATOS ANONIMIZADOS!!):\u003c/p>\n\u003cp>“\u003ci>Crea una aplicación [en un único archivo html] para calificar al alumnado (con datos anonimizados), que permita poner una nota a cada Criterio de Evaluación en función del instrumento de evaluación asociado, de manera que se determine el grado de adquisición de las Competencias Clave (recuerda que el grado de adquisición se refleja como \"Poco adecuado (PA)\", \"Adecuado (AD)\", \"Muy adecuado (MA)\", \"Excelente (EX)\") a través de los descriptores trabajados siguiendo la distribución de la Programación Didáctica\u003c/i>”\u003c/p>\n\u003cp>“\u003ci>Asegúrate de añadir la totalidad de Criterios e Instrumentos de Evaluación”\u003c/i>\u003c/p>\n\u003cp>\u003ci>“Distribuye las secciones para calificar entre las distintas SA del curso agrupadas por Evaluaciones (1ª: Septiembre, Octubre, Noviembre, Diciembre; 2ª: Enero, Febrero, Marzo; 3ª: Abril, Mayo Junio) siguiendo la distribución de la Programación Didáctica”\u003c/i>\u003c/p>\n\u003cp>\u003ci>“Añade botones para agregar alumnos manualmente así como para eliminarlos y editarlos”\u003c/i>\u003c/p>\n\u003cp>\u003ci>“Añade la funcionalidad de añadir observaciones a cada alumno”\u003c/i>\u003c/p>\n\u003cp>\u003ci>“Añade la funcionalidad para añadir tipología del alumno (1. “Sin Apoyo y Refuerzo”, 2. “Siguiendo Plan de Apoyo y Refuerzo”, 3. “Siguiendo Plan de Recuperación”\u003c/i>\u003c/p>\n\u003cp>\u003ci>“Añade la funcionalidad de añadir manualmente Planes de Refuerzo y Planes de Recuperación a los que se pueda añadir manualmente Instrumentos de Evaluación para calificar, asociados a CE, Descriptores Operativos, Competencias, etc. Estos Planes se podrán asociar a cada alumno”\u003c/i>\u003c/p>\n\u003cp>\u003ci>“Añade la funcionalidad de añadir manualmente Instrumentos de Evaluación para calificar, asociados a CE, Descriptores Operativos, Competencias, etc. a todos los alumnos o individualmente, independientemente de si tiene o no un Plan de Refuerzo o un Plan de Recuperación, así como añadir manualmente nuevas SA”\u003c/i>\u003c/p>\n\u003cp>\u003ci>“Para hacer el cálculo de la calificación recuerda que en la media del 2º y 3er Trimestre interviene la calificación de los Criterios de evaluación ya evaluados y no evaluados en el Trimestre actual, aunque si ha seguido un Plan de Apoyo y Refuerzo donde se trabaje ese Criterio trabajado con anterioridad, el cálculo tendrá en cuenta la calificación del Criterio del Plan”\u003c/i>\u003c/p>\n\u003cp>\u003ci>“Añade un botón para Exportar los datos en .csv”\u003c/i>\u003c/p>\n\u003cp>Copia el código e incrústalo en Google Site.\u003c/p>"},{"id":"smsommi6zehw5o","title":"Site creado por Norberto y Unai","content":"\u003cp>\u003ca href=\"https://sites.google.com/canariaseducacion.es/instrucciones-ia-sa/inicio\">Documento base.\u003c/a>\u003c/p>"}];
+let state = JSON.parse(JSON.stringify(ORIGINAL_DATA));
+var preview = document.body.classList.contains("preview"); // var: debe ser window.preview (ver bloque v4)
+let saveTimer;
+
+const $ = s => document.querySelector(s);
+const sectionsEl = $("#sections"), navEl = $("#nav"), statusEl = $("#status");
+
+function uid(){ return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c])); }
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),1600); }
+
+function persist(){
+  const payload = {title: $("#docTitle").innerText.trim(), sections: state};
+  localStorage.setItem("sa_editor_state_v1", JSON.stringify(payload));
+  statusEl.textContent = "Guardado · " + new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+}
+function scheduleSave(){ clearTimeout(saveTimer); saveTimer=setTimeout(persist,450); }
+
+function syncStateFromDOM(){
+  state = [...document.querySelectorAll(".section-card")].map(card => ({
+    id: card.dataset.id,
+    title: card.querySelector(".title-edit").value.trim() || "Apartado sin título",
+    content: card.querySelector(".editor").innerHTML
+  }));
+}
+
+function cmd(command, value=null){
+  document.execCommand(command,false,value);
+  document.activeElement?.focus();
+  syncStateFromDOM(); scheduleSave();
+}
+function addLink(){
+  const url=prompt("Dirección del enlace (https://...)");
+  if(url) cmd("createLink",url);
+}
+
+function render(){
+  sectionsEl.innerHTML="";
+  navEl.innerHTML="";
+  state.forEach((s,i)=>{
+    const nav=document.createElement("button");
+    nav.className="nav-item";
+    nav.textContent=s.title;
+    nav.onclick=()=>document.getElementById(s.id)?.scrollIntoView({behavior:"smooth",block:"start"});
+    navEl.appendChild(nav);
+
+    const card=document.createElement("section");
+    card.className="section-card";
+    card.id=s.id;
+    card.dataset.id=s.id;
+    card.innerHTML=`
+      <div class="section-head">
+        <span class="drag">☰</span>
+        <input class="title-edit" value="${escapeHtml(s.title)}" aria-label="Título del apartado">
+        <div class="mini-actions">
+          <button title="Subir apartado" data-act="up">↑</button>
+          <button title="Bajar apartado" data-act="down">↓</button>
+          <button title="Duplicar" data-act="dup">⧉</button>
+          <button class="danger" title="Eliminar" data-act="del">✕</button>
+        </div>
+      </div>
+      <div class="editor-wrap">
+        <div class="toolbar">
+          <button onclick="cmd('bold')" title="Negrita"><b>B</b></button>
+          <button onclick="cmd('italic')" title="Cursiva"><i>I</i></button>
+          <button onclick="cmd('underline')" title="Subrayado"><u>U</u></button>
+          <button onclick="cmd('insertUnorderedList')" title="Lista">• Lista</button>
+          <button onclick="cmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+          <button onclick="cmd('formatBlock','blockquote')" title="Cita">❝ Cita</button>
+          <button onclick="addLink()" title="Enlace">🔗</button>
+          <button onclick="cmd('removeFormat')" title="Quitar formato">Tx</button>
+        </div>
+        <div class="editor" contenteditable="true">${s.content}</div>
+      </div>`;
+    sectionsEl.appendChild(card);
+  });
+  bindEditors();
+  document.body.classList.toggle("preview",preview);
+}
+
+function bindEditors(){
+  document.querySelectorAll(".title-edit").forEach(inp=>{
+    inp.addEventListener("input",()=>{syncStateFromDOM(); renderNavOnly(); scheduleSave();});
+  });
+  document.querySelectorAll(".editor").forEach(ed=>{
+    ed.addEventListener("input",()=>{syncStateFromDOM(); scheduleSave();});
+  });
+  document.querySelectorAll(".mini-actions button").forEach(btn=>{
+    btn.onclick=()=>{
+      syncStateFromDOM();
+      const card=btn.closest(".section-card"), idx=state.findIndex(s=>s.id===card.dataset.id);
+      const act=btn.dataset.act;
+      if(act==="up" && idx>0) [state[idx-1],state[idx]]=[state[idx],state[idx-1]];
+      if(act==="down" && idx<state.length-1) [state[idx+1],state[idx]]=[state[idx],state[idx+1]];
+      if(act==="dup"){ const copy=JSON.parse(JSON.stringify(state[idx])); copy.id=uid(); copy.title+=" (copia)"; state.splice(idx+1,0,copy); }
+      if(act==="del"){
+        if(!confirm("¿Eliminar este apartado?")) return;
+        state.splice(idx,1);
+      }
+      render(); scheduleSave();
+    };
+  });
+}
+function renderNavOnly(){
+  navEl.innerHTML="";
+  state.forEach(s=>{
+    const nav=document.createElement("button");
+    nav.className="nav-item"; nav.textContent=s.title;
+    nav.onclick=()=>document.getElementById(s.id)?.scrollIntoView({behavior:"smooth",block:"start"});
+    navEl.appendChild(nav);
+  });
+}
+$("#search").addEventListener("input",e=>{
+  const q=e.target.value.toLowerCase().trim();
+  document.querySelectorAll(".nav-item").forEach(b=>b.style.display=b.textContent.toLowerCase().includes(q)?"":"none");
+});
+$("#addSection").onclick=()=>{
+  syncStateFromDOM();
+  state.push({id:uid(),title:"Nuevo apartado",content:"<p>Escribe aquí el contenido…</p>"});
+  render(); scheduleSave();
+  setTimeout(()=>document.querySelector(".section-card:last-child")?.scrollIntoView({behavior:"smooth"}),50);
+};
+$("#saveBtn").onclick=()=>{syncStateFromDOM();persist();toast("Borrador guardado");};
+$("#previewBtn").onclick=()=>{
+  syncStateFromDOM(); preview=!preview;
+  $("#previewBtn").textContent=preview?"Volver a edición":"Vista previa";
+  document.body.classList.toggle("preview",preview);
+};
+$("#printBtn").onclick=()=>window.print();
+$("#resetBtn").onclick=()=>{
+  if(!confirm("¿Restaurar el contenido original? Se perderán los cambios guardados.")) return;
+  state=JSON.parse(JSON.stringify(ORIGINAL_DATA));
+  $("#docTitle").innerText="Diseño Programación y SA para evaluación Primaria, ESO y Bachillerato";
+  localStorage.removeItem("sa_editor_state_v1");
+  render(); persist(); toast("Documento restaurado");
+};
+
+function buildExportHtml(){
+  syncStateFromDOM();
+  persist();
+  const currentTitle=$("#docTitle").innerText.trim() || "Documento SA";
+  let out=document.documentElement.outerHTML;
+  const dataJSON=JSON.stringify(state).replace(/</g,"\\u003c");
+  out=out.replace(/const ORIGINAL_DATA = .*?;\nlet state/s, `const ORIGINAL_DATA = ${dataJSON};\nlet state`);
+  out=out.replace(/<h1 id="docTitle" contenteditable="true">[\s\S]*?<\/h1>/, `<h1 id="docTitle" contenteditable="true">${escapeHtml(currentTitle)}</h1>`);
+  // Remove current transient localStorage state dependency by leaving the embedded data as the new original.
+  return "<!doctype html>\n"+out;
+}
+$("#exportBtn").onclick=()=>{
+  const content=buildExportHtml();
+  const blob=new Blob([content],{type:"text/html;charset=utf-8"});
+  const a=document.createElement("a");
+  const safe=($("#docTitle").innerText.trim()||"documento_sa").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9_-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70);
+  a.href=URL.createObjectURL(blob); a.download=(safe||"documento_sa")+"_editable.html";
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+  toast("Nuevo HTML exportado");
+};
+$("#docTitle").addEventListener("input",scheduleSave);
+
+(function init(){
+  try{
+    const saved=JSON.parse(localStorage.getItem("sa_editor_state_v1")||"null");
+    if(saved?.sections?.length){ state=saved.sections; if(saved.title) $("#docTitle").innerText=saved.title; }
+  }catch(e){}
+  render();
+})();
+</script>
+<script>\n// Mejoras v2: solo lectura real, enlaces activos, seguimiento, copia de prompts y variables.\n(function(){\n  const statusKey='sa_editor_status_v2';\n  function getStatuses(){try{return JSON.parse(localStorage.getItem(statusKey)||'{}')}catch(e){return {}}}\n  function saveStatuses(){const x={};document.querySelectorAll('.section-card').forEach(c=>{const s=c.querySelector('.section-status');if(s)x[c.dataset.id]=s.value});localStorage.setItem(statusKey,JSON.stringify(x));}\n  
+/* Apertura robusta de enlaces en modo visualización.
+   Se usa delegación de eventos para que funcione también con enlaces añadidos después. */
+document.addEventListener("click", function(ev){
+  if(!document.body.classList.contains("preview")) return;
+  const a = ev.target.closest && ev.target.closest(".editor a");
+  if(!a) return;
+  const href = a.getAttribute("href");
+  if(!href) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const w = window.open(href, "_blank", "noopener,noreferrer");
+  if(!w) window.location.href = href;
+}, true);
+
+function normalizeLinks(root=document){root.querySelectorAll('.editor a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});}\n  async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Texto copiado')}catch(e){const q=document.createElement('textarea');q.value=t;document.body.appendChild(q);q.select();document.execCommand('copy');q.remove();toast('Texto copiado')}}\n  function promptText(card){const it=[...card.querySelectorAll('.editor i,.editor em')].map(x=>x.innerText.trim()).filter(Boolean);return it.length?it.join('\\n\\n'):card.querySelector('.editor').innerText.trim()}\n  function enhanceSections(){\n    const statuses=getStatuses();\n    document.querySelectorAll('.section-card').forEach(card=>{\n      if(!card.querySelector('.section-status')){\n        const sel=document.createElement('select');sel.className='section-status';sel.title='Estado del apartado';\n        sel.innerHTML='<option value="pending">Pendiente</option><option value="progress">En proceso</option><option value="done">Completado</option>';\n        const st=(state.find(x=>x.id===card.dataset.id)?.status)||statuses[card.dataset.id]||'pending';sel.value=st;card.dataset.status=st;\n        const acts=card.querySelector('.mini-actions');acts?.parentNode.insertBefore(sel,acts);\n        sel.addEventListener('change',()=>{card.dataset.status=sel.value;const obj=state.find(x=>x.id===card.dataset.id);if(obj)obj.status=sel.value;saveStatuses();renderNavEnhanced();scheduleSave();});\n      }\n      if(!card.querySelector('.prompt-row')){\n        const row=document.createElement('div');row.className='prompt-row';row.innerHTML='<button class="prompt-copy" data-prompt>📋 Copiar prompt(s)</button><button class="prompt-copy" data-section>📋 Copiar apartado</button>';\n        card.appendChild(row);row.querySelector('[data-prompt]').onclick=()=>copyText(promptText(card));row.querySelector('[data-section]').onclick=()=>copyText(card.querySelector('.editor').innerText.trim());\n      }\n    });\n    normalizeLinks();renderNavEnhanced();applyPreviewState();\n  }\n  function renderNavEnhanced(){\n    document.querySelectorAll('#nav .nav-item').forEach((b,i)=>{const s=state[i];if(!s)return;const st=s.status||getStatuses()[s.id]||'pending';if(!b.querySelector('.nav-dot'))b.insertAdjacentHTML('afterbegin',`<span class="nav-dot ${st==='done'?'done':st==='progress'?'progress':''}"></span>`);else b.querySelector('.nav-dot').className=`nav-dot ${st==='done'?'done':st==='progress'?'progress':''}`;});\n  }\n  const oldRender=render;\n  render=function(){oldRender();enhanceSections();};\n  syncStateFromDOM=function(){\n    state=[...document.querySelectorAll('.section-card')].map(card=>({id:card.dataset.id,title:card.querySelector('.title-edit').value.trim()||'Apartado sin título',content:card.querySelector('.editor').innerHTML,status:card.querySelector('.section-status')?.value||'pending'}));\n  };\n  function applyPreviewState(){\n    document.body.classList.toggle('preview',preview);\n    const b=document.querySelector('#previewBtn');if(b)b.textContent=preview?'Volver a edición':'Visualización';\n    const title=document.querySelector('#docTitle');if(title)title.setAttribute('contenteditable',preview?'false':'true');\n    document.querySelectorAll('.editor').forEach(ed=>ed.setAttribute('contenteditable',preview?'false':'true'));\n    document.querySelectorAll('.title-edit').forEach(inp=>inp.disabled=preview);\n    document.querySelectorAll('.section-status').forEach(sel=>sel.disabled=preview);\n    normalizeLinks();\n    if(preview&&document.querySelector('#status'))document.querySelector('#status').textContent='Modo visualización · solo lectura';\n  }\n  const pb=document.querySelector('#previewBtn');if(pb)pb.onclick=()=>{if(!preview)syncStateFromDOM();preview=!preview;applyPreviewState();};\n  document.addEventListener('click',e=>{const a=e.target.closest('.editor a');if(a&&preview){e.preventDefault();window.open(a.href,'_blank','noopener,noreferrer');}});\n  function replaceTextNodes(root,reps){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const ns=[];while(w.nextNode())ns.push(w.currentNode);ns.forEach(n=>{let t=n.nodeValue;reps.forEach(([a,b])=>{if(b)t=t.split(a).join(b)});n.nodeValue=t});}\n  const apply=document.querySelector('#applyVars');if(apply)apply.onclick=()=>{if(preview)return;const materia=document.querySelector('#vMateria').value.trim(),curso=document.querySelector('#vCurso').value.trim(),sa=document.querySelector('#vSA').value.trim(),ses=document.querySelector('#vSesion').value.trim(),horas=document.querySelector('#vHoras').value.trim();const reps=[['[MÚSICA 2º ESO]',[materia,curso].filter(Boolean).join(' ')],['[2º de ESO]',curso],['[Ej: Música]',materia],['[Ej: 2º ESO]',curso],['[nº de SA]',sa],['[nº 1]',sa],['[nº de la SA]',sa],['[nº de la sesión]',ses],['[nº de horas]',horas]];document.querySelectorAll('.editor').forEach(ed=>replaceTextNodes(ed,reps));syncStateFromDOM();scheduleSave();toast('Sustituciones aplicadas');};\n  const detect=document.querySelector('#detectVars');if(detect)detect.onclick=()=>{const txt=[...document.querySelectorAll('.editor')].map(x=>x.innerText).join('\\n');const vs=[...new Set(txt.match(/\\[[^\\]\\n]{1,90}\\]/g)||[])].sort((a,b)=>a.localeCompare(b,'es'));document.querySelector('#detectedVars').textContent=vs.length?'Marcadores detectados: '+vs.join(' · '):'No se han encontrado marcadores entre corchetes.';};\n  const clear=document.querySelector('#clearVars');if(clear)clear.onclick=()=>['vMateria','vCurso','vSA','vSesion','vHoras'].forEach(id=>document.querySelector('#'+id).value='');\n  // Make the currently loaded document inherit stored section statuses if present.\n  state.forEach(s=>{if(!s.status)s.status=getStatuses()[s.id]||'pending'});\n  enhanceSections();\n})();\n</script>
+<script>
+(function(){
+  // Corrección v4: modo Visualización completamente bloqueado para edición.
+  function isPreview(){ return document.body.classList.contains('preview'); }
+
+  function setPreviewState(on){
+    window.preview = on;
+    document.body.classList.toggle('preview', on);
+
+    const btn=document.getElementById('previewBtn');
+    if(btn) btn.textContent = on ? 'Volver a edición' : 'Visualización';
+
+    const title=document.getElementById('docTitle');
+    if(title){
+      title.setAttribute('contenteditable', on ? 'false' : 'true');
+      title.tabIndex = on ? -1 : 0;
+      if(on) title.blur();
+    }
+
+    document.querySelectorAll('.editor').forEach(ed=>{
+      ed.setAttribute('contenteditable', on ? 'false' : 'true');
+      ed.tabIndex = on ? -1 : 0;
+      if(on) ed.blur();
+    });
+
+    document.querySelectorAll('.title-edit').forEach(inp=>{
+      inp.disabled = on;
+      inp.readOnly = on;
+      if(on) inp.blur();
+    });
+    document.querySelectorAll('.section-status').forEach(sel=> sel.disabled = on);
+
+    const status=document.getElementById('status') || document.getElementById('statusline');
+    if(status && on) status.textContent='Modo visualización · solo lectura';
+
+    normalizeLinks();
+  }
+
+  // Todos los enlaces del documento se abren en una pestaña nueva del navegador.
+  // Se usa el comportamiento nativo del ancla (target="_blank") en lugar de
+  // window.open(): así funcionan también el clic central, Ctrl/Cmd+clic y la
+  // opción "Abrir en pestaña nueva" del menú contextual, y ningún bloqueador
+  // de ventanas emergentes puede impedirlo.
+  function normalizeLinks(root){
+    (root||document).querySelectorAll('.editor a[href]').forEach(a=>{
+      const raw=(a.getAttribute('href')||'').trim();
+      if(!raw) return;
+      // Un href escrito sin esquema ("bit.ly/x") se resolvería contra el
+      // archivo local; se le antepone https:// para que sea navegable.
+      if(!/^(https?:|mailto:|tel:|#|\/|\.)/i.test(raw) && /^[\w-]+(\.[\w-]+)+/.test(raw)){
+        a.setAttribute('href','https://'+raw.replace(/^\/+/,''));
+      }
+      a.setAttribute('target','_blank');
+      a.setAttribute('rel','noopener noreferrer');
+    });
+  }
+
+  // Sustituye por completo la lógica anterior del botón de vista previa.
+  const btn=document.getElementById('previewBtn');
+  if(btn){
+    btn.onclick=function(ev){
+      ev.preventDefault();
+      ev.stopPropagation();
+      if(!isPreview() && typeof syncStateFromDOM==='function') syncStateFromDOM();
+      setPreviewState(!isPreview());
+    };
+  }
+
+  // Bloqueo adicional: aunque un navegador ignore contenteditable=false,
+  // no se permiten eventos que puedan modificar el contenido en Visualización.
+  ['beforeinput','input','keydown','keypress','paste','cut','drop','dragstart'].forEach(type=>{
+    document.addEventListener(type,function(ev){
+      if(!isPreview()) return;
+      const target=ev.target;
+      if(target && (target.closest?.('.editor') || target.id==='docTitle' || target.classList?.contains('title-edit'))){
+        // Permitir navegación normal con Tab y copiar con Ctrl/Cmd+C.
+        if(type==='keydown'){
+          const k=(ev.key||'').toLowerCase();
+          if(k==='tab' || ((ev.ctrlKey||ev.metaKey) && k==='c')) return;
+          // Activar un enlace enfocado con el teclado.
+          if((k==='enter'||k===' ') && target.closest?.('a[href]')) return;
+        }
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    }, true);
+  });
+
+  // Los enlaces deben funcionar en Visualización: el clic no se intercepta,
+  // se deja navegar al ancla, que ya lleva target="_blank".
+  document.addEventListener('click',function(ev){
+    if(!isPreview()) return;
+    const a=ev.target.closest?.('.editor a[href]');
+    if(!a) return;
+    normalizeLinks(a.parentNode||document);
+    ev.stopImmediatePropagation(); // evita otros manejadores, pero NO preventDefault
+  }, true);
+
+  // Impide que acciones de edición laterales se ejecuten accidentalmente.
+  document.addEventListener('click',function(ev){
+    if(!isPreview()) return;
+    const forbidden=ev.target.closest?.('.toolbar, .mini-actions, #addSection, #resetBtn, #variablesBtn, .prompt-row');
+    if(forbidden){ ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+
+  // Aplicar el estado que trae el archivo al cargar.
+  normalizeLinks();
+  setPreviewState(isPreview());
+
+  // Si se vuelve a renderizar el contenido, reaplicar el bloqueo automáticamente.
+  const root=document.getElementById('sections');
+  if(root){
+    new MutationObserver(()=>setPreviewState(isPreview())).observe(root,{childList:true,subtree:true});
+  }
+})();
+</script>
+</body></html>
