@@ -558,12 +558,15 @@ $("#resetBtn").onclick=()=>{
 function buildExportHtml(){
   syncStateFromDOM();
   persist();
-  const currentTitle=$("#docTitle").innerText.trim() || "Documento SA";
   let out=document.documentElement.outerHTML;
   const dataJSON=JSON.stringify(state).replace(/</g,"\\u003c");
-  out=out.replace(/const ORIGINAL_DATA = .*?;\nlet state/s, `const ORIGINAL_DATA = ${dataJSON};\nlet state`);
-  out=out.replace(/<h1 id="docTitle" contenteditable="true">[\s\S]*?<\/h1>/, `<h1 id="docTitle" contenteditable="true">${escapeHtml(currentTitle)}</h1>`);
-  // Remove current transient localStorage state dependency by leaving the embedded data as the new original.
+  // El reemplazo es una función para que un $ del contenido no se interprete
+  // como patrón de sustitución.
+  out=out.replace(/const ORIGINAL_DATA = .*?;\nlet state/s, ()=>"const ORIGINAL_DATA = "+dataJSON+";\nlet state");
+  // El <h1> del título ya se serializa con su valor actual en outerHTML. Aquí
+  // había una sustitución cuya expresión regular se encontraba a sí misma
+  // dentro de este script (el <h1> real lleva los atributos en otro orden), y
+  // destruía el código del archivo exportado.
   return "<!doctype html>\n"+out;
 }
 $("#exportBtn").onclick=()=>{
@@ -585,22 +588,66 @@ $("#docTitle").addEventListener("input",scheduleSave);
   render();
 })();
 </script>
-<script>\n// Mejoras v2: solo lectura real, enlaces activos, seguimiento, copia de prompts y variables.\n(function(){\n  const statusKey='sa_editor_status_v2';\n  function getStatuses(){try{return JSON.parse(localStorage.getItem(statusKey)||'{}')}catch(e){return {}}}\n  function saveStatuses(){const x={};document.querySelectorAll('.section-card').forEach(c=>{const s=c.querySelector('.section-status');if(s)x[c.dataset.id]=s.value});localStorage.setItem(statusKey,JSON.stringify(x));}\n  
-/* Apertura robusta de enlaces en modo visualización.
-   Se usa delegación de eventos para que funcione también con enlaces añadidos después. */
-document.addEventListener("click", function(ev){
-  if(!document.body.classList.contains("preview")) return;
-  const a = ev.target.closest && ev.target.closest(".editor a");
-  if(!a) return;
-  const href = a.getAttribute("href");
-  if(!href) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  const w = window.open(href, "_blank", "noopener,noreferrer");
-  if(!w) window.location.href = href;
-}, true);
-
-function normalizeLinks(root=document){root.querySelectorAll('.editor a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});}\n  async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Texto copiado')}catch(e){const q=document.createElement('textarea');q.value=t;document.body.appendChild(q);q.select();document.execCommand('copy');q.remove();toast('Texto copiado')}}\n  function promptText(card){const it=[...card.querySelectorAll('.editor i,.editor em')].map(x=>x.innerText.trim()).filter(Boolean);return it.length?it.join('\\n\\n'):card.querySelector('.editor').innerText.trim()}\n  function enhanceSections(){\n    const statuses=getStatuses();\n    document.querySelectorAll('.section-card').forEach(card=>{\n      if(!card.querySelector('.section-status')){\n        const sel=document.createElement('select');sel.className='section-status';sel.title='Estado del apartado';\n        sel.innerHTML='<option value="pending">Pendiente</option><option value="progress">En proceso</option><option value="done">Completado</option>';\n        const st=(state.find(x=>x.id===card.dataset.id)?.status)||statuses[card.dataset.id]||'pending';sel.value=st;card.dataset.status=st;\n        const acts=card.querySelector('.mini-actions');acts?.parentNode.insertBefore(sel,acts);\n        sel.addEventListener('change',()=>{card.dataset.status=sel.value;const obj=state.find(x=>x.id===card.dataset.id);if(obj)obj.status=sel.value;saveStatuses();renderNavEnhanced();scheduleSave();});\n      }\n      if(!card.querySelector('.prompt-row')){\n        const row=document.createElement('div');row.className='prompt-row';row.innerHTML='<button class="prompt-copy" data-prompt>📋 Copiar prompt(s)</button><button class="prompt-copy" data-section>📋 Copiar apartado</button>';\n        card.appendChild(row);row.querySelector('[data-prompt]').onclick=()=>copyText(promptText(card));row.querySelector('[data-section]').onclick=()=>copyText(card.querySelector('.editor').innerText.trim());\n      }\n    });\n    normalizeLinks();renderNavEnhanced();applyPreviewState();\n  }\n  function renderNavEnhanced(){\n    document.querySelectorAll('#nav .nav-item').forEach((b,i)=>{const s=state[i];if(!s)return;const st=s.status||getStatuses()[s.id]||'pending';if(!b.querySelector('.nav-dot'))b.insertAdjacentHTML('afterbegin',`<span class="nav-dot ${st==='done'?'done':st==='progress'?'progress':''}"></span>`);else b.querySelector('.nav-dot').className=`nav-dot ${st==='done'?'done':st==='progress'?'progress':''}`;});\n  }\n  const oldRender=render;\n  render=function(){oldRender();enhanceSections();};\n  syncStateFromDOM=function(){\n    state=[...document.querySelectorAll('.section-card')].map(card=>({id:card.dataset.id,title:card.querySelector('.title-edit').value.trim()||'Apartado sin título',content:card.querySelector('.editor').innerHTML,status:card.querySelector('.section-status')?.value||'pending'}));\n  };\n  function applyPreviewState(){\n    document.body.classList.toggle('preview',preview);\n    const b=document.querySelector('#previewBtn');if(b)b.textContent=preview?'Volver a edición':'Visualización';\n    const title=document.querySelector('#docTitle');if(title)title.setAttribute('contenteditable',preview?'false':'true');\n    document.querySelectorAll('.editor').forEach(ed=>ed.setAttribute('contenteditable',preview?'false':'true'));\n    document.querySelectorAll('.title-edit').forEach(inp=>inp.disabled=preview);\n    document.querySelectorAll('.section-status').forEach(sel=>sel.disabled=preview);\n    normalizeLinks();\n    if(preview&&document.querySelector('#status'))document.querySelector('#status').textContent='Modo visualización · solo lectura';\n  }\n  const pb=document.querySelector('#previewBtn');if(pb)pb.onclick=()=>{if(!preview)syncStateFromDOM();preview=!preview;applyPreviewState();};\n  document.addEventListener('click',e=>{const a=e.target.closest('.editor a');if(a&&preview){e.preventDefault();window.open(a.href,'_blank','noopener,noreferrer');}});\n  function replaceTextNodes(root,reps){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const ns=[];while(w.nextNode())ns.push(w.currentNode);ns.forEach(n=>{let t=n.nodeValue;reps.forEach(([a,b])=>{if(b)t=t.split(a).join(b)});n.nodeValue=t});}\n  const apply=document.querySelector('#applyVars');if(apply)apply.onclick=()=>{if(preview)return;const materia=document.querySelector('#vMateria').value.trim(),curso=document.querySelector('#vCurso').value.trim(),sa=document.querySelector('#vSA').value.trim(),ses=document.querySelector('#vSesion').value.trim(),horas=document.querySelector('#vHoras').value.trim();const reps=[['[MÚSICA 2º ESO]',[materia,curso].filter(Boolean).join(' ')],['[2º de ESO]',curso],['[Ej: Música]',materia],['[Ej: 2º ESO]',curso],['[nº de SA]',sa],['[nº 1]',sa],['[nº de la SA]',sa],['[nº de la sesión]',ses],['[nº de horas]',horas]];document.querySelectorAll('.editor').forEach(ed=>replaceTextNodes(ed,reps));syncStateFromDOM();scheduleSave();toast('Sustituciones aplicadas');};\n  const detect=document.querySelector('#detectVars');if(detect)detect.onclick=()=>{const txt=[...document.querySelectorAll('.editor')].map(x=>x.innerText).join('\\n');const vs=[...new Set(txt.match(/\\[[^\\]\\n]{1,90}\\]/g)||[])].sort((a,b)=>a.localeCompare(b,'es'));document.querySelector('#detectedVars').textContent=vs.length?'Marcadores detectados: '+vs.join(' · '):'No se han encontrado marcadores entre corchetes.';};\n  const clear=document.querySelector('#clearVars');if(clear)clear.onclick=()=>['vMateria','vCurso','vSA','vSesion','vHoras'].forEach(id=>document.querySelector('#'+id).value='');\n  // Make the currently loaded document inherit stored section statuses if present.\n  state.forEach(s=>{if(!s.status)s.status=getStatuses()[s.id]||'pending'});\n  enhanceSections();\n})();\n</script>
+<script>
+// Mejoras v2: solo lectura real, enlaces activos, seguimiento, copia de prompts y variables.
+(function(){
+  const statusKey='sa_editor_status_v2';
+  function getStatuses(){try{return JSON.parse(localStorage.getItem(statusKey)||'{}')}catch(e){return {}}}
+  function saveStatuses(){const x={};document.querySelectorAll('.section-card').forEach(c=>{const s=c.querySelector('.section-status');if(s)x[c.dataset.id]=s.value});localStorage.setItem(statusKey,JSON.stringify(x));}
+  function normalizeLinks(root=document){root.querySelectorAll('.editor a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});}
+  async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Texto copiado')}catch(e){const q=document.createElement('textarea');q.value=t;document.body.appendChild(q);q.select();document.execCommand('copy');q.remove();toast('Texto copiado')}}
+  function promptText(card){const it=[...card.querySelectorAll('.editor i,.editor em')].map(x=>x.innerText.trim()).filter(Boolean);return it.length?it.join('\n\n'):card.querySelector('.editor').innerText.trim()}
+  function enhanceSections(){
+    const statuses=getStatuses();
+    document.querySelectorAll('.section-card').forEach(card=>{
+      if(!card.querySelector('.section-status')){
+        const sel=document.createElement('select');sel.className='section-status';sel.title='Estado del apartado';
+        sel.innerHTML='<option value="pending">Pendiente</option><option value="progress">En proceso</option><option value="done">Completado</option>';
+        const st=(state.find(x=>x.id===card.dataset.id)?.status)||statuses[card.dataset.id]||'pending';sel.value=st;card.dataset.status=st;
+        const acts=card.querySelector('.mini-actions');acts?.parentNode.insertBefore(sel,acts);
+        sel.addEventListener('change',()=>{card.dataset.status=sel.value;const obj=state.find(x=>x.id===card.dataset.id);if(obj)obj.status=sel.value;saveStatuses();renderNavEnhanced();scheduleSave();});
+      }
+      if(!card.querySelector('.prompt-row')){
+        const row=document.createElement('div');row.className='prompt-row';row.innerHTML='<button class="prompt-copy" data-prompt>📋 Copiar prompt(s)</button><button class="prompt-copy" data-section>📋 Copiar apartado</button>';
+        card.appendChild(row);row.querySelector('[data-prompt]').onclick=()=>copyText(promptText(card));row.querySelector('[data-section]').onclick=()=>copyText(card.querySelector('.editor').innerText.trim());
+      }
+    });
+    normalizeLinks();renderNavEnhanced();applyPreviewState();
+  }
+  function renderNavEnhanced(){
+    document.querySelectorAll('#nav .nav-item').forEach((b,i)=>{const s=state[i];if(!s)return;const st=s.status||getStatuses()[s.id]||'pending';if(!b.querySelector('.nav-dot'))b.insertAdjacentHTML('afterbegin',`<span class="nav-dot ${st==='done'?'done':st==='progress'?'progress':''}"></span>`);else b.querySelector('.nav-dot').className=`nav-dot ${st==='done'?'done':st==='progress'?'progress':''}`;});
+  }
+  const oldRender=render;
+  render=function(){oldRender();enhanceSections();};
+  // renderNavOnly() reconstruye el índice al editar un título y borraba los
+  // puntos de estado; se vuelven a pintar tras cada reconstrucción.
+  const oldRenderNavOnly=renderNavOnly;
+  renderNavOnly=function(){oldRenderNavOnly();renderNavEnhanced();};
+  syncStateFromDOM=function(){
+    state=[...document.querySelectorAll('.section-card')].map(card=>({id:card.dataset.id,title:card.querySelector('.title-edit').value.trim()||'Apartado sin título',content:card.querySelector('.editor').innerHTML,status:card.querySelector('.section-status')?.value||'pending'}));
+  };
+  function applyPreviewState(){
+    document.body.classList.toggle('preview',preview);
+    const b=document.querySelector('#previewBtn');if(b)b.textContent=preview?'Volver a edición':'Visualización';
+    const title=document.querySelector('#docTitle');if(title)title.setAttribute('contenteditable',preview?'false':'true');
+    document.querySelectorAll('.editor').forEach(ed=>ed.setAttribute('contenteditable',preview?'false':'true'));
+    document.querySelectorAll('.title-edit').forEach(inp=>inp.disabled=preview);
+    document.querySelectorAll('.section-status').forEach(sel=>sel.disabled=preview);
+    normalizeLinks();
+    if(preview&&document.querySelector('#status'))document.querySelector('#status').textContent='Modo visualización · solo lectura';
+  }
+  const pb=document.querySelector('#previewBtn');if(pb)pb.onclick=()=>{if(!preview)syncStateFromDOM();preview=!preview;applyPreviewState();};
+  // Los enlaces se abren en pestaña nueva mediante target="_blank";
+  // la normalización vive en el bloque siguiente. No se intercepta el clic.
+  function replaceTextNodes(root,reps){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const ns=[];while(w.nextNode())ns.push(w.currentNode);ns.forEach(n=>{let t=n.nodeValue;reps.forEach(([a,b])=>{if(b)t=t.split(a).join(b)});n.nodeValue=t});}
+  const apply=document.querySelector('#applyVars');if(apply)apply.onclick=()=>{if(preview)return;const materia=document.querySelector('#vMateria').value.trim(),curso=document.querySelector('#vCurso').value.trim(),sa=document.querySelector('#vSA').value.trim(),ses=document.querySelector('#vSesion').value.trim(),horas=document.querySelector('#vHoras').value.trim();const reps=[['[MÚSICA 2º ESO]',[materia,curso].filter(Boolean).join(' ')],['[2º de ESO]',curso],['[Ej: Música]',materia],['[Ej: 2º ESO]',curso],['[nº de SA]',sa],['[nº 1]',sa],['[nº de la SA]',sa],['[nº de la sesión]',ses],['[nº de horas]',horas]];document.querySelectorAll('.editor').forEach(ed=>replaceTextNodes(ed,reps));syncStateFromDOM();scheduleSave();toast('Sustituciones aplicadas');};
+  const detect=document.querySelector('#detectVars');if(detect)detect.onclick=()=>{const txt=[...document.querySelectorAll('.editor')].map(x=>x.innerText).join('\n');const vs=[...new Set(txt.match(/\[[^\]\n]{1,90}\]/g)||[])].sort((a,b)=>a.localeCompare(b,'es'));document.querySelector('#detectedVars').textContent=vs.length?'Marcadores detectados: '+vs.join(' · '):'No se han encontrado marcadores entre corchetes.';};
+  const clear=document.querySelector('#clearVars');if(clear)clear.onclick=()=>['vMateria','vCurso','vSA','vSesion','vHoras'].forEach(id=>document.querySelector('#'+id).value='');
+  // Make the currently loaded document inherit stored section statuses if present.
+  state.forEach(s=>{if(!s.status)s.status=getStatuses()[s.id]||'pending'});
+  enhanceSections();
+})();
+</script>
 <script>
 (function(){
   // Corrección v4: modo Visualización completamente bloqueado para edición.
